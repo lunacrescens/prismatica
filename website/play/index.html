@@ -115,6 +115,14 @@ body.idle #lynone{opacity:0;pointer-events:none}
 
 #welcome p.getapp{margin:22px 0 0;font-size:13px;opacity:.6}
 #welcome p.getapp a{color:inherit}
+#phoneNote{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.6);backdrop-filter:blur(8px)}
+#phoneNote[hidden]{display:none}
+#phoneNote .card{max-width:340px;background:rgba(10,10,16,.92);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:22px 22px 18px;text-align:left}
+#phoneNote h2{margin:0 0 8px;font-size:18px;font-weight:600}
+#phoneNote p{margin:0 0 18px;font-size:14px;line-height:1.5;opacity:.8}
+#phoneNote .btns{display:flex;gap:10px;flex-wrap:wrap}
+#phoneNote button{padding:10px 16px;font-size:14px;border-radius:9px}
+#phoneNote button[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -138,6 +146,14 @@ body.idle #lynone{opacity:0;pointer-events:none}
     <button data-src="demo"><b>Demo track</b><span>Built-in generated loop</span></button>
   </div>
   <p class="getapp">Want it to react to Spotify, YouTube or a microphone? <a href="https://lunacrescens.github.io/prismatica/download.html" target="_blank" rel="noopener">Get the desktop app</a></p>
+</div>
+
+<div id="phoneNote" hidden>
+  <div class="card">
+    <h2>Best on a computer</h2>
+    <p>Prismatica is made for desktops and laptops. On a phone it can run hot and slow, the controls are cramped, and it can only play music files saved on the phone.</p>
+    <div class="btns"><button id="phoneGo" class="on">Continue anyway</button><button id="phoneCopy">Copy link</button></div>
+  </div>
 </div>
 
 <div id="bar">
@@ -1350,6 +1366,22 @@ window.prismatica = {
   }
 })();
 
+</script>
+<script>
+// ---- phone notice ----
+(() => {
+  const note = document.getElementById('phoneNote'), KEY = 'prismatica.phoneNote';
+  // phones only: a phone browser, or a small touch screen (tablets and touch laptops don't count)
+  const phone = /iPhone|iPod|Android.+Mobile|Mobile.+Firefox|Windows Phone/i.test(navigator.userAgent)
+    || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
+  let seen = false; try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  if (!phone || seen) return;
+  note.hidden = false;
+  document.getElementById('phoneGo').onclick = () => { note.hidden = true; try { localStorage.setItem(KEY, '1'); } catch (e) {} };
+  const copy = document.getElementById('phoneCopy');   // so they can send the link to their computer
+  if (!(navigator.clipboard && window.isSecureContext && /^https?:/.test(location.href))) copy.hidden = true;
+  copy.onclick = () => navigator.clipboard.writeText(location.href.split('#')[0]).then(() => { copy.textContent = 'Link copied'; }, () => { copy.hidden = true; });
+})();
 </script>
 </body>
 </html>
