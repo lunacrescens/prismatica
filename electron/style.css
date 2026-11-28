@@ -20,7 +20,7 @@ input[type=range]{accent-color:#fff;height:4px}
 #toast.show{opacity:.92}
 #welcome{position:fixed;inset:0;box-sizing:border-box;padding-bottom:var(--bar);display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);text-align:center}
 #welcome[hidden]{display:none}
-#welcome h1{margin:0;font-size:44px;font-weight:200;letter-spacing:.5em;padding-left:.5em}
+#welcome h1{margin:0;font-size:clamp(22px,6.6vw,44px);font-weight:200;letter-spacing:.5em;padding-left:.5em;white-space:nowrap}   /* shrinks to fit phones */
 #welcome p{opacity:.7;margin:8px 0 26px}
 .choices{display:grid;grid-template-columns:repeat(2,250px);gap:12px}
 .choices button{padding:16px;text-align:left;background:rgba(0,0,0,.5);border-radius:10px}
@@ -97,7 +97,7 @@ body.idle #lynone{opacity:0;pointer-events:none}
 }
 /* short windows: a more compact welcome screen */
 @media (max-height: 560px){
-  #welcome h1{font-size:30px}
+  #welcome h1{font-size:min(30px,6.6vw)}
   #welcome p{margin:4px 0 12px}
   .choices{gap:8px}
   .choices button{padding:10px 14px}
