@@ -182,7 +182,10 @@ const Audio = (() => {
     }
     return L;
   }
-  return { el, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo,
+  // Safari only lets an AudioContext start during a tap/click, and the file picker's change event isn't one:
+  // call this in the click that opens the picker, or picked files play silently.
+  function unlock() { init(); if (ctx.state !== 'running') ctx.resume(); }
+  return { el, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo, unlock,
     setVolume: (v) => { init(); gain.gain.value = v; }, get mode() { return mode; }, get ctx() { return ctx; },
     toggleDemo() { if (ctx.state === 'running') ctx.suspend(); else ctx.resume(); return ctx.state !== 'running'; } };
 })();
