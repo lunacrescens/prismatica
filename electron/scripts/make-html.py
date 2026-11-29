@@ -2,7 +2,7 @@
 """Fold the Electron app into one self-contained Prismatica.html for any modern browser.
 Usage: python3 scripts/make-html.py [output path]   (default: dist/Prismatica.html)
 Reuses the app's own files; only the Electron-specific bits are swapped for browser equivalents."""
-import re, pathlib, sys
+import re, pathlib, sys, base64
 
 APP = pathlib.Path(__file__).resolve().parent.parent          # the electron/ folder
 OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else APP / 'dist' / 'Prismatica.html')
@@ -59,7 +59,9 @@ renderer = must(renderer, "      if (src === 'mic') { await Audio.useMic(); $('t
 # ---- page ----
 html = rd('index.html')
 html = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n', '', html)   # inline scripts + LRCLIB need a looser policy than the app's
-html = must(html, '<link rel="stylesheet" href="style.css">', '<style>\n' + rd('style.css') + '\n</style>', 'inline css')
+# the stylesheet, with the Inter font files embedded so the page stays a single file
+css = re.sub(r"url\('fonts/([^']+\.woff2)'\)", lambda m: "url(data:font/woff2;base64," + base64.b64encode((APP / 'fonts' / m.group(1)).read_bytes()).decode() + ")", rd('style.css'))
+html = must(html, '<link rel="stylesheet" href="style.css">', '<style>\n' + css + '\n</style>', 'inline css')
 html = must(html, '    <button data-src="system"><b>System audio</b><span>Visualize whatever your computer is playing</span></button>\n', '', 'welcome: no system audio')
 html = must(html, '    <button data-src="mic"><b>Microphone</b><span>React to the room or a line-in</span></button>\n', '', 'welcome: no microphone')
 html = must(html, '      <button data-src="system" title="Capture system audio">System</button>\n', '', 'bar: no system audio')
