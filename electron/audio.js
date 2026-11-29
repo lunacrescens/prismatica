@@ -290,5 +290,6 @@ const Audio = (() => {
   function unlock() { init(); if (ctx.state !== 'running') ctx.resume(); }
   return { el, player, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo, unlock,
     setVolume: (v) => { init(); gain.gain.value = v; }, get mode() { return mode; }, get ctx() { return ctx; },
-    toggleDemo() { if (ctx.state === 'running') ctx.suspend(); else ctx.resume(); return ctx.state !== 'running'; } };
+    // returns whether it's playing now (decided up front: browsers differ on how soon ctx.state changes)
+    toggleDemo() { const resume = ctx.state !== 'running'; if (resume) ctx.resume(); else ctx.suspend(); return resume; } };
 })();

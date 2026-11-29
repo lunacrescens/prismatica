@@ -5,6 +5,12 @@ body.idle{cursor:none}
 button{font:inherit;color:#eee;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:5px 10px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.2)}
 button.on{background:#fff;color:#000}
+/* every control-bar button is the same height; icon buttons hold a Material Symbols icon (see THIRD_PARTY_NOTICES) */
+#bar button{height:30px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+button.icon{width:34px;padding:0;flex:none}
+button.icon svg{width:20px;height:20px;fill:currentColor;display:block}
+#play .i-pause,#play.playing .i-play{display:none}
+#play.playing .i-pause{display:block}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.8));transition:opacity .4s,transform .4s}
 body.idle #bar,body.hideui #bar{opacity:0;transform:translateY(12px);pointer-events:none}
 .row{display:flex;gap:14px;align-items:center}
