@@ -69,39 +69,39 @@ html = must(html, '  </div>\n</div>\n\n<div id="bar">',
     '<a href="https://lunacrescens.github.io/prismatica/download.html" target="_blank" rel="noopener">Get the desktop app</a></p>\n'
     '</div>\n\n<div id="bar">', 'desktop app note')
 html = must(html, '</style>', '#welcome p.getapp{margin:22px 0 0;font-size:13px;opacity:.6}\n#welcome p.getapp a{color:inherit}\n</style>', 'note style')
-# ---- phones: recommend a computer, once (dismissing it is remembered) ----
-html = must(html, '<div id="bar">', '''<div id="phoneNote" hidden>
+# ---- phones: not supported. Show a "needs a computer" screen instead of the app (tablets and computers are fine) ----
+html = must(html, '<div id="bar">', """<div id="phoneBlock" hidden>
   <div class="card">
-    <h2>Best on a computer</h2>
-    <p>Prismatica is made for desktops and laptops. On a phone it can run hot and slow, the controls are cramped, and it can only play music files saved on the phone.</p>
-    <div class="btns"><button id="phoneGo" class="on">Continue anyway</button><button id="phoneCopy">Copy link</button></div>
+    <h2>Prismatica needs a computer</h2>
+    <p>Prismatica is a visualizer for desktops and laptops, and it doesn't work on phones. Open this page on a computer, or download the app for Windows, macOS or Linux.</p>
+    <div class="btns"><button id="phoneCopy" class="on">Copy link</button><a class="btn" href="https://lunacrescens.github.io/prismatica/">Visit the website</a></div>
   </div>
 </div>
 
-<div id="bar">''', 'phone notice')
-html = must(html, '</style>', '''#phoneNote{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.6);backdrop-filter:blur(8px)}
-#phoneNote[hidden]{display:none}
-#phoneNote .card{max-width:340px;background:rgba(10,10,16,.92);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:22px 22px 18px;text-align:left}
-#phoneNote h2{margin:0 0 8px;font-size:18px;font-weight:600}
-#phoneNote p{margin:0 0 18px;font-size:14px;line-height:1.5;opacity:.8}
-#phoneNote .btns{display:flex;gap:10px;flex-wrap:wrap}
-#phoneNote button{padding:10px 16px;font-size:14px;border-radius:9px}
-#phoneNote button[hidden]{display:none}
-</style>''', 'phone notice style')
-phone_js = r"""(() => {
-  const note = document.getElementById('phoneNote'), KEY = 'prismatica.phoneNote';
-  // phones only: a phone browser, or a small touch screen (tablets and touch laptops don't count)
-  const phone = /iPhone|iPod|Android.+Mobile|Mobile.+Firefox|Windows Phone/i.test(navigator.userAgent)
-    || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
-  let seen = false; try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
-  if (!phone || seen) return;
-  note.hidden = false;
-  document.getElementById('phoneGo').onclick = () => { note.hidden = true; try { localStorage.setItem(KEY, '1'); } catch (e) {} };
+<div id="bar">""", 'phone block')
+html = must(html, '</style>', """html.phone body>:not(#phoneBlock){display:none!important}
+#phoneBlock{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 30% 20%,#3a1350,#05050a 70%)}
+#phoneBlock[hidden]{display:none}
+#phoneBlock .card{max-width:340px;background:rgba(10,10,16,.85);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:22px 22px 18px;text-align:left}
+#phoneBlock h2{margin:0 0 8px;font-size:18px;font-weight:600}
+#phoneBlock p{margin:0 0 18px;font-size:14px;line-height:1.5;opacity:.8}
+#phoneBlock .btns{display:flex;gap:10px;flex-wrap:wrap}
+#phoneBlock button,#phoneBlock .btn{padding:10px 16px;font-size:14px;border-radius:9px}
+#phoneBlock .btn{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06)}
+#phoneBlock button[hidden]{display:none}
+</style>""", 'phone block style')
+# runs before everything else; on a phone the renderer never starts
+phone_js = r"""window.PRISMATICA_PHONE = /iPhone|iPod|Android.+Mobile|Mobile.+Firefox|Windows Phone/i.test(navigator.userAgent)
+  || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);   // small touch screen
+if (window.PRISMATICA_PHONE) {
+  document.documentElement.classList.add('phone');
+  document.getElementById('phoneBlock').hidden = false;
   const copy = document.getElementById('phoneCopy');   // so they can send the link to their computer
   if (!(navigator.clipboard && window.isSecureContext && /^https?:/.test(location.href))) copy.hidden = true;
   copy.onclick = () => navigator.clipboard.writeText(location.href.split('#')[0]).then(() => { copy.textContent = 'Link copied'; }, () => { copy.hidden = true; });
-})();"""
-scripts = [('shaders.js', rd('shaders.js')), ('audio.js', rd('audio.js')), ('lyrics.js', rd('lyrics.js')), (None, shim), ('renderer.js', renderer), ('phone notice', phone_js)]
+}"""
+renderer = must(renderer, "(() => {\n  const SHOT", "(() => {\n  if (window.PRISMATICA_PHONE) return;   // phones get the needs-a-computer screen instead\n  const SHOT", 'renderer: not on phones')
+scripts = [('phone check', phone_js), ('shaders.js', rd('shaders.js')), ('audio.js', rd('audio.js')), ('lyrics.js', rd('lyrics.js')), (None, shim), ('renderer.js', renderer)]
 tags = re.findall(r'<script src="[^"]+"></script>\n?', html)
 if len(tags) != 4: sys.exit(f'expected 4 script tags, found {len(tags)}')
 first = html.index(tags[0])

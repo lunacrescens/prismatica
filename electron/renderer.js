@@ -226,7 +226,7 @@
   }
   async function pick(src) {
     try {
-      if (src === 'files') return $('file').click();
+      if (src === 'files') { Audio.unlock(); return $('file').click(); }
       Lyrics.clear(); $('lynone').hidden = true; closeSearch();
       if (src === 'system') { await Audio.useSystem(); $('title').textContent = 'System audio'; }
       if (src === 'mic') { await Audio.useMic(); $('title').textContent = 'Microphone'; }
