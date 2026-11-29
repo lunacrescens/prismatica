@@ -18,7 +18,7 @@ GLFW is downloaded by CMake at build time and is not stored in this repository.
 |---|---|---|
 | [Electron](https://www.electronjs.org/) | Desktop app runtime | MIT (bundles Chromium, BSD-style, and others: see `LICENSES.chromium.html` in each build) |
 | [@electron/packager](https://github.com/electron/packager) | Building the apps (development only) | BSD-2-Clause |
-
+| [Inter](https://rsms.me/inter/) (variable, via [Fontsource](https://fontsource.org/fonts/inter)) | The app's typeface (`electron/fonts/`, embedded in the browser version) | SIL Open Font License 1.1 (`electron/fonts/OFL.txt`) |
 
 ### Icons
 
