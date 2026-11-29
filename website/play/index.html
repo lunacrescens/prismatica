@@ -1334,11 +1334,28 @@ window.prismatica = {
   if (window.ResizeObserver) new ResizeObserver(barH).observe($('bar')); barH();
   let idleTimer; function wake() { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!$('bar').matches(':hover') && $('welcome').hidden) document.body.classList.add('idle'); }, 3000); }
   window.addEventListener('mousemove', wake); window.addEventListener('mousedown', wake); wake();
-  let dragDepth = 0;
-  window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; document.body.classList.add('drag'); });
-  window.addEventListener('dragover', (e) => { e.preventDefault(); });
-  window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('drag'); } });
-  window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('drag'); droppedFiles(e.dataTransfer).then(addFiles); });
+  // "Drop to play" overlay. Browsers don't reliably send a final dragleave when a drag is cancelled (Esc, or
+  // dragging back out of the window; Firefox especially), so don't count enter/leave events. While a drag is over
+  // the window, dragover keeps firing several times a second even if the pointer is still: hide the overlay when
+  // it stops, or straight away when the drag visibly leaves the window or ends.
+  let dragTimer = 0;
+  const dragOff = () => { clearTimeout(dragTimer); document.body.classList.remove('drag'); };
+  const dragOn = (e) => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.types && ![...e.dataTransfer.types].includes('Files')) return;   // text or links, not files
+    document.body.classList.add('drag');
+    clearTimeout(dragTimer); dragTimer = setTimeout(dragOff, 1000);
+  };
+  window.addEventListener('dragenter', dragOn);
+  window.addEventListener('dragover', dragOn);
+  window.addEventListener('dragleave', (e) => {
+    // left the window (or cancelled, which reports 0,0); position only, since Safari never sets relatedTarget here
+    const out = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight;
+    if (out) dragOff();
+  });
+  window.addEventListener('dragend', dragOff);
+  window.addEventListener('blur', dragOff);
+  window.addEventListener('drop', (e) => { e.preventDefault(); dragOff(); droppedFiles(e.dataTransfer).then(addFiles); });
   // Dropped folders arrive as one empty "file"; read them through the entries API instead (up to 2000 files).
   async function droppedFiles(dt) {
     const entries = [...(dt.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
