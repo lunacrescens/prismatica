@@ -74,7 +74,7 @@
 
   // ---------- settings (remembered between launches) ----------
   const SETTINGS_KEY = 'prismatica.settings';
-  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1 }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
+  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1, gapless: false }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
   const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); } catch (e) {} };
   if (!SHOT) quality = S.quality;
 
@@ -139,14 +139,16 @@
 
   // ---------- UI ----------
   let toastTimer; function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
-  const el = Audio.el; let playlist = [], track = -1;
+  const el = Audio.player; let playlist = [], track = -1;   // the <audio> element, or the gapless player (same interface)
+  el.setGapless(S.gapless);
   const fmt = (s) => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
   function markSource() { document.querySelectorAll('#bar [data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === Audio.mode)); $('welcome').hidden = true; }
   function playTrack(i) {
     if (!playlist.length) return;
     track = ((i % playlist.length) + playlist.length) % playlist.length;
     if (Audio.mode !== 'files') Audio.useElement();
-    el.src = playlist[track].url; el.play().catch(() => {});                            // failures are handled by the 'error' event
+    el.load(playlist[track]);                                                           // failures are handled by the 'error' event
+    el.setNext(playlist[(track + 1) % playlist.length]);
     $('title').textContent = playlist[track].name; markSource();
     loadLyrics();
   }
@@ -252,6 +254,7 @@
   function setOnline(v) { Lyrics.setOnline(v); toast('Online lyrics lookup ' + (v ? 'on' : 'off')); if (v && Lyrics.enabled && !Lyrics.has && Audio.mode === 'files') loadLyrics(); syncSettings(); }
   // ---- settings panel
   function syncSettings() {
+    $('setGapless').checked = S.gapless;
     $('setSceneNames').checked = S.sceneNames; $('setAuto').checked = auto; $('setCycle').value = String(S.cycle); $('setCycle').disabled = !auto;
     $('setLyrics').checked = Lyrics.enabled; $('setOnline').checked = Lyrics.online; $('setOnline').disabled = !Lyrics.enabled;
     QUALITY_NAMES().forEach((n, i) => { $('setQuality').options[i].textContent = n + (i === (SOFT ? 0 : 1) ? ' (default)' : ''); });
@@ -265,6 +268,7 @@
   $('settingsPanel').addEventListener('mousedown', (e) => e.stopPropagation());
   window.addEventListener('mousedown', (e) => { if (!$('settingsPanel').hidden && e.target !== $('settingsBtn')) toggleSettings(false); });
   $('setSceneNames').onchange = (e) => { S.sceneNames = e.target.checked; saveSettings(); };
+  $('setGapless').onchange = (e) => { S.gapless = e.target.checked; saveSettings(); el.setGapless(S.gapless); if (playlist.length && track >= 0) el.setNext(playlist[(track + 1) % playlist.length]); };
   $('setAuto').onchange = (e) => setAuto(e.target.checked, true);
   $('setCycle').onchange = (e) => { S.cycle = +e.target.value; saveSettings(); };
   $('setLyrics').onchange = (e) => setLyrics(e.target.checked);

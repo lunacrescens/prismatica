@@ -24,7 +24,7 @@ const Audio = (() => {
     if (elNode) { try { elNode.disconnect(); } catch (e) {} }
     if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
     if (demoSrc) { try { demoSrc.stop(); } catch (e) {} demoSrc = null; }
-    el.pause(); srcNode = null;
+    player.halt(); srcNode = null;
     try { analyser.disconnect(); } catch (e) {}
   }
   function useElement() {
@@ -182,10 +182,113 @@ const Audio = (() => {
     }
     return L;
   }
+
+  // ---- track player ----
+  // Plays the playlist's files, and looks like the <audio> element to the rest of the app (src/play/pause/
+  // currentTime/duration and the same events). Normally it simply is the element. With gapless playback on, each
+  // song is decoded into memory and the next one is decoded in the background and started on the exact sample the
+  // current one ends. Songs bigger than GAPLESS_MAX bytes, or that fail to decode, still use the element.
+  const GAPLESS_MAX = 200e6;
+  const player = (() => {
+    const et = new EventTarget(), emit = (t) => et.dispatchEvent(new Event(t));
+    let gapless = false, useBuf = false, url = null;
+    let buf = null, node = null, startedAt = 0, offset = 0, playing = false, timer = 0, token = 0, justAdvanced = null;
+    let next = null;                                   // { url, buf, node, at }: the song after this one
+    const cache = new Map();                           // url -> Promise<AudioBuffer>, only this song and the next
+    for (const t of ['play', 'pause', 'playing', 'ended', 'timeupdate', 'error', 'loadedmetadata', 'durationchange'])
+      el.addEventListener(t, () => { if (!useBuf) emit(t); });
+
+    const fits = (item) => !(item.file && item.file.size > GAPLESS_MAX);
+    function decode(item) {
+      if (!cache.has(item.url)) {
+        const pr = (async () => { init(); const data = item.file ? await item.file.arrayBuffer() : await (await fetch(item.url)).arrayBuffer(); return ctx.decodeAudioData(data); })();
+        cache.set(item.url, pr); pr.catch(() => cache.delete(item.url));
+      }
+      return cache.get(item.url);
+    }
+    const trim = () => { for (const k of [...cache.keys()]) if (k !== url && !(next && k === next.url)) cache.delete(k); };
+    const now = () => (playing ? Math.min(buf.duration, offset + Math.max(0, ctx.currentTime - startedAt)) : offset);
+    const tick = (on) => { clearInterval(timer); if (on) timer = setInterval(() => emit('timeupdate'), 250); };
+
+    function unschedule() {
+      if (!next || !next.node) return;
+      next.node.onended = null; try { next.node.stop(); } catch (e) {} next.node.disconnect(); next.node = null;
+    }
+    function schedule() {                              // queue the next song to start where this one ends
+      if (!playing || !next || !next.buf || next.node) return;
+      const at = startedAt + (buf.duration - offset);
+      if (at < ctx.currentTime + 0.05) return;         // too late to line up; it starts on 'ended' instead
+      next.at = at; next.node = ctx.createBufferSource(); next.node.buffer = next.buf; next.node.connect(analyser); next.node.start(at);
+    }
+    function arm(n) {
+      n.onended = () => {
+        if (n !== node) return;                        // stopped on purpose
+        if (next && next.node) {                       // the next song is already playing, sample-exact
+          url = next.url; buf = next.buf; node = next.node; startedAt = next.at; offset = 0; next = null;
+          arm(node); trim(); justAdvanced = url;       // the app's 'ended' handler will load this song: nothing to do then
+        } else { playing = false; offset = buf.duration; node = null; tick(false); }
+        emit('ended');
+      };
+    }
+    function stopNode() { if (node) { const n = node; node = null; try { n.stop(); } catch (e) {} n.disconnect(); } unschedule(); }
+    function start() {
+      if (!buf) return;
+      if (offset >= buf.duration - 0.01) offset = 0;
+      ctx.resume();
+      node = ctx.createBufferSource(); node.buffer = buf; node.connect(analyser);
+      startedAt = ctx.currentTime; node.start(startedAt, offset); arm(node);
+      playing = true; tick(true); emit('play'); emit('playing'); schedule();
+    }
+
+    return {
+      addEventListener: (...a) => et.addEventListener(...a), removeEventListener: (...a) => et.removeEventListener(...a),
+      getAttribute: (k) => (k === 'src' ? url : null),
+      get paused() { return useBuf ? !playing : el.paused; },
+      get duration() { return useBuf ? (buf ? buf.duration : NaN) : el.duration; },
+      get currentTime() { return useBuf ? now() : el.currentTime; },
+      set currentTime(v) {
+        if (!useBuf) { el.currentTime = v; return; }
+        if (!buf) return;
+        const was = playing; if (was) { stopNode(); playing = false; tick(false); }
+        offset = Math.max(0, Math.min(buf.duration, v));
+        if (was) start(); else emit('timeupdate');
+      },
+      play() { if (!useBuf) return el.play(); if (!playing) start(); return Promise.resolve(); },
+      pause() { if (!useBuf) return el.pause(); if (!playing) return; offset = now(); stopNode(); playing = false; tick(false); emit('pause'); },
+      // start a playlist item ({ url, file, ... })
+      async load(item) {
+        if (justAdvanced && item.url === justAdvanced && useBuf) {      // already playing (gapless hand-over)
+          justAdvanced = null; for (const t of ['loadedmetadata', 'durationchange', 'play', 'playing', 'timeupdate']) emit(t); return;
+        }
+        justAdvanced = null; const my = ++token;
+        stopNode(); playing = false; tick(false);
+        url = item.url; offset = 0; buf = null;
+        useBuf = gapless && fits(item);
+        if (!useBuf) { el.src = url; el.play().catch(() => {}); return; }
+        el.pause(); el.removeAttribute('src'); el.load();
+        emit('durationchange'); emit('timeupdate');
+        try { buf = await decode(item); }
+        catch (e) { if (my !== token) return; useBuf = false; el.src = url; el.play().catch(() => {}); return; }   // let the element try (and report)
+        if (my !== token) return;
+        trim(); emit('loadedmetadata'); emit('durationchange'); start();
+      },
+      // the song that comes after the current one (decoded ahead of time in gapless mode)
+      setNext(item) {
+        if (!gapless || !item || !fits(item)) { unschedule(); next = null; trim(); return; }
+        if (next && next.url === item.url) return;
+        unschedule(); next = { url: item.url, buf: null, node: null }; trim();
+        const mine = next;
+        decode(item).then((b) => { if (next === mine) { mine.buf = b; if (useBuf) schedule(); } }, () => { if (next === mine) next = null; });
+      },
+      setGapless(v) { gapless = !!v; if (!gapless) { unschedule(); next = null; trim(); } },
+      halt() { const was = playing; stopNode(); playing = false; tick(false); el.pause(); if (was) emit('pause'); },
+    };
+  })();
+
   // Safari only lets an AudioContext start during a tap/click, and the file picker's change event isn't one:
   // call this in the click that opens the picker, or picked files play silently.
   function unlock() { init(); if (ctx.state !== 'running') ctx.resume(); }
-  return { el, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo, unlock,
+  return { el, player, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo, unlock,
     setVolume: (v) => { init(); gain.gain.value = v; }, get mode() { return mode; }, get ctx() { return ctx; },
     toggleDemo() { if (ctx.state === 'running') ctx.suspend(); else ctx.resume(); return ctx.state !== 'running'; } };
 })();
