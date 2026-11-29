@@ -13,6 +13,12 @@ body.idle{cursor:none}
 button{font:inherit;color:#eee;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:5px 10px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.2)}
 button.on{background:#fff;color:#000}
+/* every control-bar button is the same height; icon buttons hold a Material Symbols icon (see THIRD_PARTY_NOTICES) */
+#bar button{height:30px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+button.icon{width:34px;padding:0;flex:none}
+button.icon svg{width:20px;height:20px;fill:currentColor;display:block}
+#play .i-pause,#play.playing .i-play{display:none}
+#play.playing .i-pause{display:block}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.8));transition:opacity .4s,transform .4s}
 body.idle #bar,body.hideui #bar{opacity:0;transform:translateY(12px);pointer-events:none}
 .row{display:flex;gap:14px;align-items:center}
@@ -165,23 +171,23 @@ html.phone body>:not(#phoneBlock){display:none!important}
       <button data-src="demo" title="Demo track">Demo</button>
     </div>
     <div class="group grow" id="transport">
-      <button id="prevT" title="Previous track (P)">&#9198;</button>
-      <button id="play" title="Play / pause (Space)">&#9654;</button>
-      <button id="nextT" title="Next track (N)">&#9197;</button>
+      <button id="prevT" class="icon" title="Previous track (P)" aria-label="Previous track"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M220-280v-400q0-17 11.5-28.5T260-720q17 0 28.5 11.5T300-680v400q0 17-11.5 28.5T260-240q-17 0-28.5-11.5T220-280Zm458-1L430-447q-9-6-13.5-14.5T412-480q0-10 4.5-18.5T430-513l248-166q5-4 11-5t11-1q16 0 28 11t12 29v330q0 18-12 29t-28 11q-5 0-11-1t-11-5Z"/></svg></button>
+      <button id="play" class="icon" title="Play / pause (Space)" aria-label="Play / pause"><svg class="i-play" viewBox="0 -960 960 960" aria-hidden="true"><path d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Z"/></svg><svg class="i-pause" viewBox="0 -960 960 960" aria-hidden="true"><path d="M640-200q-33 0-56.5-23.5T560-280v-400q0-33 23.5-56.5T640-760q33 0 56.5 23.5T720-680v400q0 33-23.5 56.5T640-200Zm-320 0q-33 0-56.5-23.5T240-280v-400q0-33 23.5-56.5T320-760q33 0 56.5 23.5T400-680v400q0 33-23.5 56.5T320-200Z"/></svg></button>
+      <button id="nextT" class="icon" title="Next track (N)" aria-label="Next track"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M660-280v-400q0-17 11.5-28.5T700-720q17 0 28.5 11.5T740-680v400q0 17-11.5 28.5T700-240q-17 0-28.5-11.5T660-280Zm-440-35v-330q0-18 12-29t28-11q5 0 11 1t11 5l248 166q9 6 13.5 14.5T548-480q0 10-4.5 18.5T530-447L282-281q-5 4-11 5t-11 1q-16 0-28-11t-12-29Z"/></svg></button>
       <span id="title">No audio</span>
       <input id="seek" type="range" min="0" max="1000" value="0">
       <span id="time">0:00</span>
       <input id="vol" type="range" min="0" max="100" value="80" title="Volume">
     </div>
     <div class="group">
-      <button id="prevS" title="Previous scene (&larr;)">&#9664;</button>
+      <button id="prevS" class="icon" title="Previous scene (&larr;)" aria-label="Previous scene"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="m432-480 156 156q11 11 11 28t-11 28q-11 11-28 11t-28-11L348-452q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l184-184q11-11 28-11t28 11q11 11 11 28t-11 28L432-480Z"/></svg></button>
       <span id="scene">Scene</span>
-      <button id="nextS" title="Next scene (&rarr;)">&#9654;</button>
+      <button id="nextS" class="icon" title="Next scene (&rarr;)" aria-label="Next scene"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M504-480 348-636q-11-11-11-28t11-28q11-11 28-11t28 11l184 184q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L404-268q-11 11-28 11t-28-11q-11-11-11-28t11-28l156-156Z"/></svg></button>
       <button id="lyr" title="Lyrics (Y)">Lyrics</button>
       <button id="lock" title="Lock scene / auto-cycle (L)">Auto</button>
-      <button id="full" title="Fullscreen (F)">&#9974;</button>
-      <button id="settingsBtn" title="Settings (,)">&#9881;</button>
-      <button id="help" title="Keys (?)">?</button>
+      <button id="full" class="icon" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M200-200h80q17 0 28.5 11.5T320-160q0 17-11.5 28.5T280-120H160q-17 0-28.5-11.5T120-160v-120q0-17 11.5-28.5T160-320q17 0 28.5 11.5T200-280v80Zm560 0v-80q0-17 11.5-28.5T800-320q17 0 28.5 11.5T840-280v120q0 17-11.5 28.5T800-120H680q-17 0-28.5-11.5T640-160q0-17 11.5-28.5T680-200h80ZM200-760v80q0 17-11.5 28.5T160-640q-17 0-28.5-11.5T120-680v-120q0-17 11.5-28.5T160-840h120q17 0 28.5 11.5T320-800q0 17-11.5 28.5T280-760h-80Zm560 0h-80q-17 0-28.5-11.5T640-800q0-17 11.5-28.5T680-840h120q17 0 28.5 11.5T840-800v120q0 17-11.5 28.5T800-640q-17 0-28.5-11.5T760-680v-80Z"/></svg></button>
+      <button id="settingsBtn" class="icon" title="Settings (,)" aria-label="Settings"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm49-260q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Z"/></svg></button>
+      <button id="help" class="icon" title="Keys (?)" aria-label="Keyboard shortcuts"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M160-200q-33 0-56.5-23.5T80-280v-400q0-33 23.5-56.5T160-760h640q33 0 56.5 23.5T880-680v400q0 33-23.5 56.5T800-200H160Zm200-120h240q17 0 28.5-11.5T640-360q0-17-11.5-28.5T600-400H360q-17 0-28.5 11.5T320-360q0 17 11.5 28.5T360-320ZM240-560q17 0 28.5-11.5T280-600q0-17-11.5-28.5T240-640q-17 0-28.5 11.5T200-600q0 17 11.5 28.5T240-560Zm120 0q17 0 28.5-11.5T400-600q0-17-11.5-28.5T360-640q-17 0-28.5 11.5T320-600q0 17 11.5 28.5T360-560Zm120 0q17 0 28.5-11.5T520-600q0-17-11.5-28.5T480-640q-17 0-28.5 11.5T440-600q0 17 11.5 28.5T480-560Zm120 0q17 0 28.5-11.5T640-600q0-17-11.5-28.5T600-640q-17 0-28.5 11.5T560-600q0 17 11.5 28.5T600-560Zm120 0q17 0 28.5-11.5T760-600q0-17-11.5-28.5T720-640q-17 0-28.5 11.5T680-600q0 17 11.5 28.5T720-560ZM240-440q17 0 28.5-11.5T280-480q0-17-11.5-28.5T240-520q-17 0-28.5 11.5T200-480q0 17 11.5 28.5T240-440Zm120 0q17 0 28.5-11.5T400-480q0-17-11.5-28.5T360-520q-17 0-28.5 11.5T320-480q0 17 11.5 28.5T360-440Zm120 0q17 0 28.5-11.5T520-480q0-17-11.5-28.5T480-520q-17 0-28.5 11.5T440-480q0 17 11.5 28.5T480-440Zm120 0q17 0 28.5-11.5T640-480q0-17-11.5-28.5T600-520q-17 0-28.5 11.5T560-480q0 17 11.5 28.5T600-440Zm120 0q17 0 28.5-11.5T760-480q0-17-11.5-28.5T720-520q-17 0-28.5 11.5T680-480q0 17 11.5 28.5T720-440Z"/></svg></button>
     </div>
   </div>
 </div>
@@ -744,7 +750,8 @@ const Audio = (() => {
   function unlock() { init(); if (ctx.state !== 'running') ctx.resume(); }
   return { el, player, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo, unlock,
     setVolume: (v) => { init(); gain.gain.value = v; }, get mode() { return mode; }, get ctx() { return ctx; },
-    toggleDemo() { if (ctx.state === 'running') ctx.suspend(); else ctx.resume(); return ctx.state !== 'running'; } };
+    // returns whether it's playing now (decided up front: browsers differ on how soon ctx.state changes)
+    toggleDemo() { const resume = ctx.state !== 'running'; if (resume) ctx.resume(); else ctx.suspend(); return resume; } };
 })();
 
 </script>
@@ -1370,19 +1377,19 @@ window.prismatica = {
       if (src === 'files') { Audio.unlock(); return $('file').click(); }
       Lyrics.clear(); $('lynone').hidden = true; closeSearch();
       if (src === 'demo') { $('title').textContent = 'Rendering demo…'; await Audio.useDemo(); $('title').textContent = 'Demo track'; }
-      markSource(); $('play').innerHTML = '&#10074;&#10074;';
+      markSource(); $('play').classList.add('playing');
     } catch (e) { toast(src === 'system' ? 'System audio capture was not allowed or is unavailable' : 'Could not start: ' + e.message); }
   }
   document.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.src)));
   $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   el.addEventListener('ended', () => playTrack(track + 1));
-  el.addEventListener('play', () => $('play').innerHTML = '&#10074;&#10074;'); el.addEventListener('pause', () => $('play').innerHTML = '&#9654;');
+  el.addEventListener('play', () => $('play').classList.add('playing')); el.addEventListener('pause', () => $('play').classList.remove('playing'));
   el.addEventListener('timeupdate', () => { if (!seeking) $('seek').value = el.duration ? 1000 * el.currentTime / el.duration : 0; $('time').textContent = fmt(el.currentTime); });
   let seeking = false; $('seek').addEventListener('input', () => { seeking = true; }); $('seek').addEventListener('change', () => { if (el.duration) el.currentTime = el.duration * $('seek').value / 1000; seeking = false; });
   $('vol').addEventListener('input', () => Audio.setVolume($('vol').value / 100));
   function playPause() {
     if (Audio.mode === 'files') el.paused ? el.play() : el.pause();
-    else if (Audio.mode !== 'none') $('play').innerHTML = Audio.toggleDemo() ? '&#10074;&#10074;' : '&#9654;';
+    else if (Audio.mode !== 'none') $('play').classList.toggle('playing', Audio.toggleDemo());
     else pick('demo');
   }
   function setAuto(v, quiet) { auto = S.auto = v; saveSettings(); $('lock').textContent = auto ? 'Auto' : 'Locked'; $('lock').classList.toggle('on', !auto); if (!quiet) toast(auto ? 'Auto-cycle on' : 'Scene locked'); syncSettings(); }
@@ -1502,7 +1509,7 @@ window.prismatica = {
         if (ui === 4) { ui = 1; }
       }
       $('toast').style.display = 'none'; $('welcome').hidden = ui !== 2;
-      if (ui === 1) { $('title').textContent = 'Demo track'; $('time').textContent = fmt(simT % 32); $('seek').value = 1000 * (simT % 32) / 32; $('play').innerHTML = '&#10074;&#10074;'; document.querySelector('#bar [data-src=demo]').classList.add('on'); }
+      if (ui === 1) { $('title').textContent = 'Demo track'; $('time').textContent = fmt(simT % 32); $('seek').value = 1000 * (simT % 32) / 32; $('play').classList.add('playing'); document.querySelector('#bar [data-src=demo]').classList.add('on'); }
       for (let i = 0; i < secs * 60; i++) { simT += 1 / 60; sceneAge = 0; frame(1 / 60, { buf, t: simT }); if (i % 30 === 0) await new Promise((r) => setTimeout(r)); }
       if (Lyrics.has) { Lyrics.update(3.3); await new Promise((r) => setTimeout(r, 700)); Lyrics.update(7.62); }
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));

@@ -233,19 +233,19 @@
       if (src === 'system') { await Audio.useSystem(); $('title').textContent = 'System audio'; }
       if (src === 'mic') { await Audio.useMic(); $('title').textContent = 'Microphone'; }
       if (src === 'demo') { $('title').textContent = 'Rendering demo…'; await Audio.useDemo(); $('title').textContent = 'Demo track'; }
-      markSource(); $('play').innerHTML = '&#10074;&#10074;';
+      markSource(); $('play').classList.add('playing');
     } catch (e) { toast(src === 'system' ? 'System audio capture was not allowed or is unavailable' : 'Could not start: ' + e.message); }
   }
   document.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.src)));
   $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   el.addEventListener('ended', () => playTrack(track + 1));
-  el.addEventListener('play', () => $('play').innerHTML = '&#10074;&#10074;'); el.addEventListener('pause', () => $('play').innerHTML = '&#9654;');
+  el.addEventListener('play', () => $('play').classList.add('playing')); el.addEventListener('pause', () => $('play').classList.remove('playing'));
   el.addEventListener('timeupdate', () => { if (!seeking) $('seek').value = el.duration ? 1000 * el.currentTime / el.duration : 0; $('time').textContent = fmt(el.currentTime); });
   let seeking = false; $('seek').addEventListener('input', () => { seeking = true; }); $('seek').addEventListener('change', () => { if (el.duration) el.currentTime = el.duration * $('seek').value / 1000; seeking = false; });
   $('vol').addEventListener('input', () => Audio.setVolume($('vol').value / 100));
   function playPause() {
     if (Audio.mode === 'files') el.paused ? el.play() : el.pause();
-    else if (Audio.mode !== 'none') $('play').innerHTML = Audio.toggleDemo() ? '&#10074;&#10074;' : '&#9654;';
+    else if (Audio.mode !== 'none') $('play').classList.toggle('playing', Audio.toggleDemo());
     else pick('demo');
   }
   function setAuto(v, quiet) { auto = S.auto = v; saveSettings(); $('lock').textContent = auto ? 'Auto' : 'Locked'; $('lock').classList.toggle('on', !auto); if (!quiet) toast(auto ? 'Auto-cycle on' : 'Scene locked'); syncSettings(); }
@@ -365,7 +365,7 @@
         if (ui === 4) { ui = 1; }
       }
       $('toast').style.display = 'none'; $('welcome').hidden = ui !== 2;
-      if (ui === 1) { $('title').textContent = 'Demo track'; $('time').textContent = fmt(simT % 32); $('seek').value = 1000 * (simT % 32) / 32; $('play').innerHTML = '&#10074;&#10074;'; document.querySelector('#bar [data-src=demo]').classList.add('on'); }
+      if (ui === 1) { $('title').textContent = 'Demo track'; $('time').textContent = fmt(simT % 32); $('seek').value = 1000 * (simT % 32) / 32; $('play').classList.add('playing'); document.querySelector('#bar [data-src=demo]').classList.add('on'); }
       for (let i = 0; i < secs * 60; i++) { simT += 1 / 60; sceneAge = 0; frame(1 / 60, { buf, t: simT }); if (i % 30 === 0) await new Promise((r) => setTimeout(r)); }
       if (Lyrics.has) { Lyrics.update(3.3); await new Promise((r) => setTimeout(r, 700)); Lyrics.update(7.62); }
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
