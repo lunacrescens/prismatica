@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <a href="https://store.noah128k.com"><img src=".github/store128k-badge.png" height="56" alt="Available on store128k"></a>
+</p>
+
+<p align="center">
   <img src="website/video/showreel-poster.jpg" width="820" alt="Prismatica playing the Event Horizon scene">
 </p>
 
