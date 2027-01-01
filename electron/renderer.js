@@ -163,7 +163,7 @@
   const el = Audio.player; let playlist = [], track = -1;   // the <audio> element, or the gapless player (same interface)
   el.setGapless(S.gapless);
   const fmt = (s) => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
-  function markSource() { document.querySelectorAll('#bar [data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === Audio.mode)); $('welcome').hidden = true; mediaTrack(); }
+  function markSource() { document.querySelectorAll('#bar [data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === Audio.mode)); $('welcome').hidden = true; $('seek').hidden = $('time').hidden = Audio.mode !== 'files'; mediaTrack(); }   // only files have a length
   // ---- play order: track numbers, shuffled or not
   let order = [];
   function reorder(first) {                                                            // first: the track to start the shuffle from, if any
@@ -429,7 +429,7 @@
         if (ui === 4) { ui = 1; }
       }
       $('toast').style.display = 'none'; $('welcome').hidden = ui !== 2;
-      if (ui === 1) { $('title').textContent = 'Demo track'; $('time').textContent = fmt(simT % 32); $('seek').value = 1000 * (simT % 32) / 32; $('play').classList.add('playing'); document.querySelector('#bar [data-src=demo]').classList.add('on'); }
+      if (ui === 1) { $('title').textContent = 'Demo track'; $('play').classList.add('playing'); document.querySelector('#bar [data-src=demo]').classList.add('on'); }
       for (let i = 0; i < secs * 60; i++) { simT += 1 / 60; sceneAge = 0; frame(1 / 60, { buf, t: simT }); if (i % 30 === 0) await new Promise((r) => setTimeout(r)); }
       if (Lyrics.has) { Lyrics.update(3.3); await new Promise((r) => setTimeout(r, 700)); Lyrics.update(7.62); }
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
