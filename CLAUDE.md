@@ -73,6 +73,7 @@ git tag v1.2.1 && git push origin v1.2.1
 - It inlines the JS and CSS, and embeds the fonts as data: URIs.
 - It swaps the IPC lyrics backend for a fetch-based one.
 - It **removes system audio and the microphone** (browser = music files + demo only).
+- It adds a "Spotify, YouTube…" button that opens the download page. It's hidden while a song plays, because the duration bar needs the room.
 - It adds a "needs a computer" screen that **blocks phones** (tablets and computers are fine).
 
 It works by exact-text replacements (`must(src, old, new, what)`). If you edit a line in `index.html`, `renderer.js`, `lyrics-main.js` or `style.css` that a `must()` targets, the script fails loudly: update the script to match. After changing anything in `electron/`, run `npm run html` and commit the regenerated file. `pages.yml` also rebuilds it on deploy.
