@@ -26,9 +26,11 @@ body.idle #bar,body.hideui #bar{opacity:0;transform:translateY(12px);pointer-eve
 .row{display:flex;gap:14px;align-items:center}
 .group{display:flex;gap:6px;align-items:center;white-space:nowrap}
 .grow{flex:1;min-width:0}
-#title{max-width:26vw;overflow:hidden;text-overflow:ellipsis;padding:0 6px;opacity:.9}
+/* the title sits above the duration bar, so a long name can't squeeze it */
+#now{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;padding:0 8px}
+#title{overflow:hidden;text-overflow:ellipsis;line-height:16px;opacity:.9}
 #scene{min-width:120px;text-align:center;opacity:.9}
-#seek{flex:1;min-width:60px}
+#seek{width:100%;margin:0}
 #vol{width:80px}
 #time{font-variant-numeric:tabular-nums;opacity:.7;min-width:36px}
 input[type=range]{accent-color:#fff;height:4px}
@@ -96,8 +98,6 @@ body.idle #lynone{opacity:0;pointer-events:none}
 @media (max-width: 1200px){
   #bar .row{flex-wrap:wrap;row-gap:8px;justify-content:space-between}
   #transport{order:3;flex:1 1 100%}
-  #title{max-width:none;flex:0 1 auto;min-width:0}
-  #seek{min-width:80px}
 }
 @media (max-width: 760px){
   #scene{display:none}                 /* the scene name still shows as a toast when it changes */

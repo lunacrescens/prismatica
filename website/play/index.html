@@ -34,9 +34,11 @@ body.idle #bar,body.hideui #bar{opacity:0;transform:translateY(12px);pointer-eve
 .row{display:flex;gap:14px;align-items:center}
 .group{display:flex;gap:6px;align-items:center;white-space:nowrap}
 .grow{flex:1;min-width:0}
-#title{max-width:26vw;overflow:hidden;text-overflow:ellipsis;padding:0 6px;opacity:.9}
+/* the title sits above the duration bar, so a long name can't squeeze it */
+#now{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;padding:0 8px}
+#title{overflow:hidden;text-overflow:ellipsis;line-height:16px;opacity:.9}
 #scene{min-width:120px;text-align:center;opacity:.9}
-#seek{flex:1;min-width:60px}
+#seek{width:100%;margin:0}
 #vol{width:80px}
 #time{font-variant-numeric:tabular-nums;opacity:.7;min-width:36px}
 input[type=range]{accent-color:#fff;height:4px}
@@ -104,8 +106,6 @@ body.idle #lynone{opacity:0;pointer-events:none}
 @media (max-width: 1200px){
   #bar .row{flex-wrap:wrap;row-gap:8px;justify-content:space-between}
   #transport{order:3;flex:1 1 100%}
-  #title{max-width:none;flex:0 1 auto;min-width:0}
-  #seek{min-width:80px}
 }
 @media (max-width: 760px){
   #scene{display:none}                 /* the scene name still shows as a toast when it changes */
@@ -187,8 +187,10 @@ html.phone body>:not(#phoneBlock){display:none!important}
       <button id="play" class="icon" title="Play / pause (Space)" aria-label="Play / pause"><svg class="i-play" viewBox="0 -960 960 960" aria-hidden="true"><path d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Z"/></svg><svg class="i-pause" viewBox="0 -960 960 960" aria-hidden="true"><path d="M640-200q-33 0-56.5-23.5T560-280v-400q0-33 23.5-56.5T640-760q33 0 56.5 23.5T720-680v400q0 33-23.5 56.5T640-200Zm-320 0q-33 0-56.5-23.5T240-280v-400q0-33 23.5-56.5T320-760q33 0 56.5 23.5T400-680v400q0 33-23.5 56.5T320-200Z"/></svg></button>
       <button id="nextT" class="icon" title="Next track (N)" aria-label="Next track"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M660-280v-400q0-17 11.5-28.5T700-720q17 0 28.5 11.5T740-680v400q0 17-11.5 28.5T700-240q-17 0-28.5-11.5T660-280Zm-440-35v-330q0-18 12-29t28-11q5 0 11 1t11 5l248 166q9 6 13.5 14.5T548-480q0 10-4.5 18.5T530-447L282-281q-5 4-11 5t-11 1q-16 0-28-11t-12-29Z"/></svg></button>
       <button id="repeat" class="icon" title="Repeat (T)" aria-label="Repeat"><svg class="i-all" viewBox="0 -960 960 960" aria-hidden="true"><path d="M274-200l34 34q12 12 11.5 28T308-110q-12 12-28.5 12.5T251-109L148-212q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l103-103q12-12 28.5-11.5T308-370q11 12 11.5 28T308-314l-34 34h406v-120q0-17 11.5-28.5T720-440q17 0 28.5 11.5T760-400v120q0 33-23.5 56.5T680-200H274Zm412-480H280v120q0 17-11.5 28.5T240-520q-17 0-28.5-11.5T200-560v-120q0-33 23.5-56.5T280-760h406l-34-34q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T709-851l103 103q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L709-589q-12 12-28.5 11.5T652-590q-11-12-11.5-28t11.5-28l34-34Z"/></svg><svg class="i-one" viewBox="0 -960 960 960" aria-hidden="true"><path d="M460-540h-30q-13 0-21.5-8.5T400-570q0-13 8.5-21.5T430-600h50q17 0 28.5 11.5T520-560v170q0 13-8.5 21.5T490-360q-13 0-21.5-8.5T460-390v-150ZM274-200l34 34q12 12 11.5 28T308-110q-12 12-28.5 12.5T251-109L148-212q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l103-103q12-12 28.5-11.5T308-370q11 12 11.5 28T308-314l-34 34h406v-120q0-17 11.5-28.5T720-440q17 0 28.5 11.5T760-400v120q0 33-23.5 56.5T680-200H274Zm412-480H280v120q0 17-11.5 28.5T240-520q-17 0-28.5-11.5T200-560v-120q0-33 23.5-56.5T280-760h406l-34-34q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T709-851l103 103q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L709-589q-12 12-28.5 11.5T652-590q-11-12-11.5-28t11.5-28l34-34Z"/></svg></button>
-      <span id="title">No audio</span>
-      <input id="seek" type="range" min="0" max="1000" value="0">
+      <div id="now">
+        <span id="title">No audio</span>
+        <input id="seek" type="range" min="0" max="1000" value="0">
+      </div>
       <span id="time">0:00</span>
       <input id="vol" type="range" min="0" max="100" value="80" title="Volume">
     </div>
