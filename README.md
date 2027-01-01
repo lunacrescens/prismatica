@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://store.noah128k.com"><img src=".github/store128k-badge.png" height="56" alt="Available on store128k"></a>
+  <a href="https://store128k.com/prismatica"><img src=".github/store128k-badge.png" height="56" alt="Available on store128k"></a>
 </p>
 
 <p align="center">
