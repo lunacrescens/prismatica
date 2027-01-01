@@ -33,7 +33,7 @@
     for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
     return { p, u };
   }
-  let progF, progP, progC, audioTex, W = 0, H = 0, quality = SOFT ? 0 : 1, targets = [];
+  let progF, progP, progC, audioTex, W = 0, H = 0, quality = SOFT ? 0 : 1, targets = [], steady = null;
   function initGL() {                    // every GL object; run again after a lost context comes back
     floatOK = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     gl.getExtension('OES_texture_float_linear');
@@ -45,7 +45,7 @@
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, Audio.TEXW, 2, 0, gl.RED, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    W = H = 0; targets = [];             // resize() makes fresh render targets on the next frame
+    W = H = 0; targets = []; steady = null;   // resize() makes fresh render targets on the next frame
   }
   try { initGL(); } catch (e) { console.error(e); noGL('shader compile failed'); return; }
 
@@ -60,6 +60,7 @@
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.generateMipmap(gl.TEXTURE_2D);
     return { tex, fbo };
   }
+  function dropSteady() { if (steady) { gl.deleteTexture(steady.tex); gl.deleteFramebuffer(steady.fbo); steady = null; } }
   function resize() {
     const dpr = window.devicePixelRatio || 1;
     let w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
@@ -69,12 +70,12 @@
     if (w === W && h === H) return;
     W = canvas.width = w; H = canvas.height = h;
     for (const t of targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
-    targets = [makeTarget(), makeTarget()];
+    targets = [makeTarget(), makeTarget()]; dropSteady();
   }
 
   // ---------- settings (remembered between launches) ----------
   const SETTINGS_KEY = 'prismatica.settings';
-  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1, gapless: false }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
+  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1, gapless: false, shuffle: false, repeat: 'all', calm: false }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
   const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); } catch (e) {} };
   if (!SHOT) quality = S.quality;
 
@@ -98,6 +99,17 @@
     }
   }
 
+  // "Reduce flashing" does two things, without touching the shaders. It feeds them calmer levels: no beat kick, no
+  // shockwave, and band levels that swell instead of jumping. And it averages the picture over time (STEADY, in
+  // seconds), so whatever still flickers, like the waveform and the spectrum, can't change brightness quickly.
+  const STEADY = .2;
+  const calm = { bass: .3, mid: .3, treb: .3, beat: 0, beatAge: 9, at: 0 };
+  function soften(L, dt) {
+    const k = 1 - Math.exp(-dt / .5);
+    for (const b of ['bass', 'mid', 'treb']) calm[b] += (L[b] - calm[b]) * k;
+    calm.at = L.at; return calm;
+  }
+
   // ---------- frame ----------
   let time = 0, flip = 0;
   function setCommon(pr, L, dt) {
@@ -112,8 +124,9 @@
   function frame(dt, offline) {
     if (gl.isContextLost()) return;
     resize(); time += dt;
-    const L = Audio.update(dt, time, offline);
+    let L = Audio.update(dt, time, offline);
     stepScene(dt, L);
+    if (S.calm) L = soften(L, dt);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, audioTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, Audio.TEXW, 2, gl.RED, gl.UNSIGNED_BYTE, Audio.tex);
     const src = targets[flip], dst = targets[1 - flip]; flip = 1 - flip;
@@ -130,11 +143,19 @@
       gl.drawArrays(gl.POINTS, 0, N); gl.disable(gl.BLEND);
     }
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+    const fresh = S.calm && !steady;
+    if (fresh) steady = makeTarget(); else if (!S.calm) dropSteady();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, steady && steady.fbo); gl.viewport(0, 0, W, H);
     gl.useProgram(progC.p); setCommon(progC, L, dt);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dst.tex); gl.generateMipmap(gl.TEXTURE_2D);
     gl.uniform1i(progC.u.uTex, 0);
+    if (steady) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, fresh ? 1 : 1 - Math.exp(-dt / STEADY)); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (steady) {
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, steady.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
   }
 
   // ---------- UI ----------
@@ -142,15 +163,26 @@
   const el = Audio.player; let playlist = [], track = -1;   // the <audio> element, or the gapless player (same interface)
   el.setGapless(S.gapless);
   const fmt = (s) => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
-  function markSource() { document.querySelectorAll('#bar [data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === Audio.mode)); $('welcome').hidden = true; }
+  function markSource() { document.querySelectorAll('#bar [data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === Audio.mode)); $('welcome').hidden = true; mediaTrack(); }
+  // ---- play order: track numbers, shuffled or not
+  let order = [];
+  function reorder(first) {                                                            // first: the track to start the shuffle from, if any
+    order = playlist.map((_, i) => i);
+    if (!S.shuffle) return;
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    if (first >= 0) { order.splice(order.indexOf(first), 1); order.unshift(first); }
+  }
+  const step = (d) => order[(order.indexOf(track) + d + order.length) % order.length];  // next / previous by hand: always wraps
+  const upNext = () => S.repeat === 'one' ? track : S.repeat === 'off' && order.indexOf(track) === order.length - 1 ? -1 : step(1);   // by itself; -1 = stop
+  const queueNext = () => { if (track >= 0) el.setNext(playlist[upNext()]); };
   function playTrack(i) {
     if (!playlist.length) return;
-    track = ((i % playlist.length) + playlist.length) % playlist.length;
+    track = i;
     if (Audio.mode !== 'files') Audio.useElement();
     el.load(playlist[track]);                                                           // failures are handled by the 'error' event
-    el.setNext(playlist[(track + 1) % playlist.length]);
+    queueNext();
     $('title').textContent = playlist[track].name; markSource();
-    loadLyrics();
+    if (Lyrics.item !== playlist[track]) loadLyrics();                                  // repeating a song: keep what's there
   }
   let badRun = 0;                                                                      // unplayable files in a row
   el.addEventListener('playing', () => { badRun = 0; });
@@ -158,9 +190,10 @@
     if (Audio.mode !== 'files' || !playlist[track] || !el.getAttribute('src')) return;
     Lyrics.clear(); $('lynone').hidden = true;
     badRun++;
-    if (badRun >= playlist.length) { toast(playlist.length > 1 ? "None of these files can be played" : "Can't play " + playlist[track].name); badRun = 0; return; }
+    const i = S.repeat === 'one' ? step(1) : upNext();
+    if (badRun >= playlist.length || i < 0) { toast(playlist.length > 1 && i >= 0 ? "None of these files can be played" : "Can't play " + playlist[track].name); badRun = 0; return; }
     toast("Can't play " + playlist[track].name + ', skipping');
-    playTrack(track + 1);
+    playTrack(i);
   });
   // ---------- lyrics ----------
   const duration = () => new Promise((res) => { if (el.duration > 0 && isFinite(el.duration)) return res(el.duration); const done = () => res(isFinite(el.duration) ? el.duration : 0); el.addEventListener('loadedmetadata', done, { once: true }); setTimeout(done, 4000); });
@@ -224,7 +257,7 @@
     for (const it of playlist) URL.revokeObjectURL(it.url);
     badRun = 0;
     playlist = list.map((f) => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f), file: f, lrc: lrcs.get(stem(f.name)) }));
-    playTrack(0);
+    reorder(); playTrack(order[0]);
   }
   async function pick(src) {
     try {
@@ -238,10 +271,34 @@
   }
   document.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.src)));
   $('file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
-  el.addEventListener('ended', () => playTrack(track + 1));
+  el.addEventListener('ended', () => { const i = upNext(); if (i >= 0) playTrack(i); else { $('play').classList.remove('playing'); mediaState(); } });
+  // ---- media keys and the system's now-playing panel. Music files only: while Prismatica is listening to another
+  // app, the keys have to stay with that app.
+  const ms = navigator.mediaSession;
+  const seekTo = (t) => { el.currentTime = t; mediaState(); };
+  const MEDIA_KEYS = { play: () => el.play(), pause: () => el.pause(), previoustrack: () => playTrack(step(-1)), nexttrack: () => playTrack(step(1)), seekto: (d) => seekTo(d.seekTime) };
+  function mediaState() {
+    if (!ms) return;
+    const on = Audio.mode === 'files', d = on ? el.duration : 0;
+    ms.playbackState = !on ? 'none' : el.paused ? 'paused' : 'playing';
+    try { if (d > 0 && isFinite(d)) ms.setPositionState({ duration: d, position: Math.min(d, el.currentTime) }); else ms.setPositionState(); } catch (e) {}
+  }
+  function mediaTrack() {
+    if (!ms) return;
+    const on = Audio.mode === 'files', it = playlist[track];
+    for (const k in MEDIA_KEYS) try { ms.setActionHandler(k, on ? MEDIA_KEYS[k] : null); } catch (e) {}   // not every browser knows every action
+    mediaState();
+    if (!on) { ms.metadata = null; return; }
+    Lyrics.tagsOf(it).then((t) => {
+      if (Audio.mode !== 'files' || playlist[track] !== it) return;
+      const g = Lyrics.guessFromName(it.file.name);
+      ms.metadata = new MediaMetadata({ title: t.title || g.title || it.name, artist: t.artist || g.artist || '', album: t.album || '' });
+    });
+  }
+  for (const t of ['play', 'pause', 'loadedmetadata']) el.addEventListener(t, mediaState);
   el.addEventListener('play', () => $('play').classList.add('playing')); el.addEventListener('pause', () => $('play').classList.remove('playing'));
   el.addEventListener('timeupdate', () => { if (!seeking) $('seek').value = el.duration ? 1000 * el.currentTime / el.duration : 0; $('time').textContent = fmt(el.currentTime); });
-  let seeking = false; $('seek').addEventListener('input', () => { seeking = true; }); $('seek').addEventListener('change', () => { if (el.duration) el.currentTime = el.duration * $('seek').value / 1000; seeking = false; });
+  let seeking = false; $('seek').addEventListener('input', () => { seeking = true; }); $('seek').addEventListener('change', () => { if (el.duration) seekTo(el.duration * $('seek').value / 1000); seeking = false; });
   $('vol').addEventListener('input', () => Audio.setVolume($('vol').value / 100));
   function playPause() {
     if (Audio.mode === 'files') el.paused ? el.play() : el.pause();
@@ -249,12 +306,16 @@
     else pick('demo');
   }
   function setAuto(v, quiet) { auto = S.auto = v; saveSettings(); $('lock').textContent = auto ? 'Auto' : 'Locked'; $('lock').classList.toggle('on', !auto); if (!quiet) toast(auto ? 'Auto-cycle on' : 'Scene locked'); syncSettings(); }
+  function setShuffle(v) { S.shuffle = v; saveSettings(); reorder(track); queueNext(); syncOrder(); toast(v ? 'Shuffle on' : 'Shuffle off'); }
+  function setRepeat(v) { S.repeat = v; saveSettings(); queueNext(); syncOrder(); toast({ all: 'Repeat all', one: 'Repeat one', off: 'Repeat off' }[v]); }
+  const cycleRepeat = () => setRepeat({ all: 'one', one: 'off', off: 'all' }[S.repeat] || 'all');
+  function syncOrder() { $('shuffle').classList.toggle('on', S.shuffle); $('repeat').classList.toggle('on', S.repeat !== 'off'); $('repeat').classList.toggle('one', S.repeat === 'one'); }
   function setQuality(q, quiet) { quality = S.quality = q; saveSettings(); if (!quiet) toast('Quality: ' + QUALITY_NAMES()[q]); syncSettings(); }
   const QUALITY_NAMES = () => SOFT ? ['480p', '720p', '1080p'] : ['720p', '1080p', 'Native'];
   function setOnline(v) { Lyrics.setOnline(v); toast('Online lyrics lookup ' + (v ? 'on' : 'off')); if (v && Lyrics.enabled && !Lyrics.has && Audio.mode === 'files') loadLyrics(); syncSettings(); }
   // ---- settings panel
   function syncSettings() {
-    $('setGapless').checked = S.gapless;
+    $('setGapless').checked = S.gapless; $('setCalm').checked = S.calm;
     $('setSceneNames').checked = S.sceneNames; $('setAuto').checked = auto; $('setCycle').value = String(S.cycle); $('setCycle').disabled = !auto;
     $('setLyrics').checked = Lyrics.enabled; $('setOnline').checked = Lyrics.online; $('setOnline').disabled = !Lyrics.enabled;
     QUALITY_NAMES().forEach((n, i) => { $('setQuality').options[i].textContent = n + (i === (SOFT ? 0 : 1) ? ' (default)' : ''); });
@@ -268,7 +329,8 @@
   $('settingsPanel').addEventListener('mousedown', (e) => e.stopPropagation());
   window.addEventListener('mousedown', (e) => { if (!$('settingsPanel').hidden && e.target !== $('settingsBtn')) toggleSettings(false); });
   $('setSceneNames').onchange = (e) => { S.sceneNames = e.target.checked; saveSettings(); };
-  $('setGapless').onchange = (e) => { S.gapless = e.target.checked; saveSettings(); el.setGapless(S.gapless); if (playlist.length && track >= 0) el.setNext(playlist[(track + 1) % playlist.length]); };
+  $('setGapless').onchange = (e) => { S.gapless = e.target.checked; saveSettings(); el.setGapless(S.gapless); queueNext(); };
+  $('setCalm').onchange = (e) => { S.calm = e.target.checked; saveSettings(); };
   $('setAuto').onchange = (e) => setAuto(e.target.checked, true);
   $('setCycle').onchange = (e) => { S.cycle = +e.target.value; saveSettings(); };
   $('setLyrics').onchange = (e) => setLyrics(e.target.checked);
@@ -276,7 +338,8 @@
   $('setQuality').onchange = (e) => setQuality(+e.target.value, true);
   $('lock').textContent = auto ? 'Auto' : 'Locked'; $('lock').classList.toggle('on', !auto);
   function fullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
-  $('play').onclick = playPause; $('prevT').onclick = () => playTrack(track - 1); $('nextT').onclick = () => playTrack(track + 1);
+  $('play').onclick = playPause; $('prevT').onclick = () => playTrack(step(-1)); $('nextT').onclick = () => playTrack(step(1));
+  $('shuffle').onclick = () => setShuffle(!S.shuffle); $('repeat').onclick = cycleRepeat; syncOrder();
   $('prevS').onclick = () => setScene(sceneIdx - 1); $('nextS').onclick = () => setScene(sceneIdx + 1);
   $('lock').onclick = () => setAuto(!auto); $('full').onclick = fullscreen; $('help').onclick = () => { $('keys').hidden = !$('keys').hidden; if (!$('keys').hidden) toggleSettings(false); };
   canvas.addEventListener('dblclick', fullscreen);
@@ -291,7 +354,8 @@
     else if (k === 'arrowright') setScene(sceneIdx + 1); else if (k === 'arrowleft') setScene(sceneIdx - 1);
     else if (k >= '0' && k <= '9') setScene(k === '0' ? 9 : +k - 1);
     else if (k === 'r') setScene(sceneIdx + 1 + Math.floor(Math.random() * (SCENES.length - 1)));
-    else if (k === 'l') setAuto(!auto); else if (k === 'n') playTrack(track + 1); else if (k === 'p') playTrack(track - 1);
+    else if (k === 'l') setAuto(!auto); else if (k === 'n') playTrack(step(1)); else if (k === 'p') playTrack(step(-1));
+    else if (k === 'x') setShuffle(!S.shuffle); else if (k === 't') cycleRepeat();
     else if (k === 'o') pick('files'); else if (k === 'f' || k === 'f11') fullscreen();
     else if (k === 'q') setQuality((quality + 1) % 3);
     else if (k === 'y' && e.shiftKey) setOnline(!Lyrics.online);

@@ -154,6 +154,7 @@ const Lyrics = (() => {
     } catch (e) { console.warn('tag read failed', e); }
     return {};
   }
+  const tagsOf = (it) => it.tags || (it.tags = it.file ? readTags(it.file) : Promise.resolve({}));   // read once per song
   // "03 - Artist - Title", "03. Title", "Artist - Title (Official Audio)" -> best guess
   function guessFromName(name) {
     let s = name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').replace(/\s*[\[(](official|audio|video|lyrics?|hd|hq|remaster(ed)?|visuali[sz]er|explicit|mv)[^\])]*[\])]/gi, '').trim();
@@ -215,7 +216,7 @@ const Lyrics = (() => {
       if (it.lrc && use(await it.lrc.text(), 'file')) return;
       const api = window.prismatica;
       if (api && it.file) { const side = await api.sidecarLyrics(it.file); if (my !== token) return; if (side && use(side, 'file')) return; }
-      const tags = it.file ? await readTags(it.file) : {}; if (my !== token) return;
+      const tags = await tagsOf(it); if (my !== token) return;
       if (tags.lyrics && use(tags.lyrics, 'embedded')) return;
       if (!enabled) { it.lyricsPending = true; return; }                             // don't go online for lyrics nobody is looking at
       it.lyricsPending = false;
@@ -243,7 +244,7 @@ const Lyrics = (() => {
   function nudge(d) { if (!item) return offset; offset = Math.round((offset + d) * 100) / 100; if (Math.abs(offset) < 1e-6) offset = 0; kv.set('lyroff:' + sig(item), offset || null); cur = -2; return offset; }
 
   return {
-    parseLRC, load, clear, update, build, choose, nudge,
+    parseLRC, load, clear, update, build, choose, nudge, tagsOf, guessFromName,
     get offset() { return offset; }, get query() { return lastQuery; }, get item() { return item; },
     get enabled() { return enabled; }, get online() { return online; }, get has() { return !!data; },
     setEnabled(v) { enabled = v; store.set('lyrics', v); cur = -2; show(); },

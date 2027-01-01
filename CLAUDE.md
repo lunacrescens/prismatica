@@ -94,13 +94,18 @@ It works by exact-text replacements (`must(src, old, new, what)`). If you edit a
   - It has the `<audio>` element's interface, so `renderer.js` uses it like the element.
   - When it's on, songs are decoded into memory and the next one starts sample-exact via `AudioBufferSourceNode.start(at)`.
   - Files over 200 MB, or that fail to decode, use the element.
+- **Play order:** `order` in `renderer.js` holds track numbers, shuffled or not. `upNext()` is what plays by itself (repeat one/off apply), `step(±1)` is next/previous by hand. Anything that changes the order must call `queueNext()`, or gapless playback starts the old next song.
+- **Media keys / now playing** use `navigator.mediaSession`, for music files only:
+  - In system-audio mode the keys must stay with the app being listened to, so leaving files mode unloads the `<audio>` element (a paused one would keep the keys).
+  - The system ignores Web Audio, so gapless playback loops a silent `<audio>` element alongside (`hush` in `audio.js`).
+- **Reduce flashing** (Settings, off by default) is all in `renderer.js`, so the shaders still match the screensaver's. `soften()` calms the levels sent to the shaders, and the final picture is averaged over time in the `steady` target (`STEADY` seconds). Calming the levels alone isn't enough: the waveform and spectrum still flicker.
 - **Lyrics:** sources are checked in order:
   1. a `.lrc` picked or dropped with the song;
   2. a `.lrc` next to the file (desktop only);
   3. embedded tags;
   4. LRCLIB (online lookup can be turned off).
   Only synced lyrics are shown. S opens the manual search; a chosen result is remembered per file.
-- **Layout:** the control bar wraps to two rows under 1100px. The CSS var `--bar` (kept current by a ResizeObserver) positions the lyrics and the panels above it.
+- **Layout:** the control bar wraps to two rows under 1200px. The CSS var `--bar` (kept current by a ResizeObserver) positions the lyrics and the panels above it.
 - **Icons and fonts:**
   - Bar icons are Material Symbols (Rounded, filled) as inline SVG in `index.html`; the play button toggles a `playing` class.
   - The font is bundled Inter; lyrics use Inter Display (`font-variation-settings: 'opsz' 32`).

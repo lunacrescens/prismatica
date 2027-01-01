@@ -208,7 +208,21 @@ const Audio = (() => {
     }
     const trim = () => { for (const k of [...cache.keys()]) if (k !== url && !(next && k === next.url)) cache.delete(k); };
     const now = () => (playing ? Math.min(buf.duration, offset + Math.max(0, ctx.currentTime - startedAt)) : offset);
-    const tick = (on) => { clearInterval(timer); if (on) timer = setInterval(() => emit('timeupdate'), 250); };
+    const tick = (on) => { clearInterval(timer); if (on) timer = setInterval(() => emit('timeupdate'), 250); hush(on); };
+    // The system only gives media keys and a now-playing entry to a page with a playing media element, and gapless
+    // songs come from Web Audio: loop a silent element alongside them.
+    let silence = null;
+    function hush(on) {
+      if (!on) { if (silence) silence.pause(); return; }
+      if (!silence) {
+        const n = 80000, b = new Uint8Array(44 + n).fill(128), dv = new DataView(b.buffer);   // 10 s of 8 kHz 8-bit mono
+        const str = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+        str(0, 'RIFF'); dv.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+        dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); str(36, 'data'); dv.setUint32(40, n, true);
+        silence = document.createElement('audio'); silence.loop = true; silence.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+      }
+      silence.play().catch(() => {});
+    }
 
     function unschedule() {
       if (!next || !next.node) return;
@@ -281,7 +295,11 @@ const Audio = (() => {
         decode(item).then((b) => { if (next === mine) { mine.buf = b; if (useBuf) schedule(); } }, () => { if (next === mine) next = null; });
       },
       setGapless(v) { gapless = !!v; if (!gapless) { unschedule(); next = null; trim(); } },
-      halt() { const was = playing; stopNode(); playing = false; tick(false); el.pause(); if (was) emit('pause'); },
+      halt() { const was = playing; stopNode(); playing = false; tick(false); el.pause();
+        // unload, not just pause: a paused song would keep the media keys from the app that system audio is listening to
+        if (el.getAttribute('src')) { el.removeAttribute('src'); el.load(); }
+        if (silence) { URL.revokeObjectURL(silence.src); silence.removeAttribute('src'); silence.load(); silence = null; }
+        if (was) emit('pause'); },
     };
   })();
 
