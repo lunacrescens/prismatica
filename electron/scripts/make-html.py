@@ -66,6 +66,10 @@ html = must(html, '    <button data-src="system"><b>System audio</b><span>Visual
 html = must(html, '    <button data-src="mic"><b>Microphone</b><span>React to the room or a line-in</span></button>\n', '', 'welcome: no microphone')
 html = must(html, '      <button data-src="system" title="Capture system audio">System</button>\n', '', 'bar: no system audio')
 html = must(html, '      <button data-src="mic" title="Microphone">Mic</button>\n', '', 'bar: no microphone')
+# in their place, a way to the app for people who came to play something other than files
+html = must(html, '      <button data-src="demo" title="Demo track">Demo</button>\n', '      <button data-src="demo" title="Demo track">Demo</button>\n'
+    '      <button id="getApp" title="Get the desktop app" onclick="window.open(\'https://lunacrescens.github.io/prismatica/download.html\', \'_blank\', \'noopener\')">Spotify, YouTube…</button>\n', 'bar: get the app')
+html = must(html, '</style>', '#bar:has(#seek:not([hidden])) #getApp{display:none}   /* songs need the room for their duration bar */\n</style>', 'get the app style')
 html = must(html, '  </div>\n</div>\n\n<div id="bar">',
     '  </div>\n  <p class="getapp">Want it to react to Spotify, YouTube or a microphone? '
     '<a href="https://lunacrescens.github.io/prismatica/download.html" target="_blank" rel="noopener">Get the desktop app</a></p>\n'
