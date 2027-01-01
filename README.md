@@ -106,19 +106,6 @@ cmake --build build --config Release
 
 Output: `Prismatica Ripple Tank.scr` (Windows) or two `.saver` bundles (macOS). Point `SCREENSAVER_DIR` at that folder when running `npm run dist:*` to pack it into the app's zip.
 
-## Releasing
-
-Push a version tag and GitHub Actions builds everything and attaches it to a new release:
-
-```sh
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-The files keep the same names every release, so the website's download buttons (which point at `releases/latest/download/<file>`) always get the newest version. To build without releasing, run the **Release** workflow by hand from the Actions tab and download the files from the run.
-
-The website deploys on every push to `main` that touches `website/` or `electron/`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
-
 ## License
 
 [MIT](LICENSE). Prismatica uses several open-source projects; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
