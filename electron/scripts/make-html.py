@@ -108,7 +108,8 @@ tags = re.findall(r'<script src="[^"]+"></script>\n?', html)
 if len(tags) != 4: sys.exit(f'expected 4 script tags, found {len(tags)}')
 first = html.index(tags[0])
 for t in tags: html = html.replace(t, '')
-block = ''.join(f'<script>\n// ---- {n or "browser lyrics lookup"} ----\n{s.replace("</script", "<\\/script")}\n</script>\n' for n, s in scripts)
+esc = lambda s: s.replace('</script', '<\\/script')   # outside the f-string: Python before 3.12 allows no backslash inside one
+block = ''.join(f'<script>\n// ---- {n or "browser lyrics lookup"} ----\n{esc(s)}\n</script>\n' for n, s in scripts)
 html = html[:first] + block + html[first:]
 import base64
 icon = base64.b64encode((APP / 'build' / 'icon-64.png').read_bytes()).decode()

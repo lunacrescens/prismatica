@@ -19,6 +19,8 @@ button.icon{width:34px;padding:0;flex:none}
 button.icon svg{width:20px;height:20px;fill:currentColor;display:block}
 #play .i-pause,#play.playing .i-play{display:none}
 #play.playing .i-pause{display:block}
+#repeat .i-one,#repeat.one .i-all{display:none}
+#repeat.one .i-one{display:block}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.8));transition:opacity .4s,transform .4s}
 body.idle #bar,body.hideui #bar{opacity:0;transform:translateY(12px);pointer-events:none}
 .row{display:flex;gap:14px;align-items:center}
@@ -91,7 +93,7 @@ body.idle #lynone{opacity:0;pointer-events:none}
 #settingsBtn{font-size:15px;line-height:1}
 
 /* narrower windows: the control bar wraps to two rows (buttons on top, playback underneath) */
-@media (max-width: 1100px){
+@media (max-width: 1200px){
   #bar .row{flex-wrap:wrap;row-gap:8px;justify-content:space-between}
   #transport{order:3;flex:1 1 100%}
   #title{max-width:none;flex:0 1 auto;min-width:0}

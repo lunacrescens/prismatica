@@ -48,6 +48,8 @@ Every scene is a stack of layers (oscilloscopes, spectrum rings, rose curves, pa
 - **Listen to anything**: music files (MP3, FLAC, WAV, OGG, M4A; drop files or whole folders on the window), whatever your computer is playing, a microphone or line-in, or the built-in demo track. The browser version plays music files and the demo track; system audio and the microphone are in the desktop app.
 - **Reacts to the music**: bass, mids and highs each drive their own layers; beat detection fires shockwaves and scene changes.
 - **Synced lyrics**: line-by-line lyrics from a `.lrc` file next to the song, the file's own tags, or [LRCLIB](https://lrclib.net). Search by hand when a song isn't matched; nudge timing with `[` and `]`.
+- **Plays like a music player**: shuffle, repeat, gapless playback, and your keyboard's or headphones' media keys, with the song shown in the system's now-playing panel.
+- **Reduce flashing**: a setting that smooths out the beat flashes and flicker.
 - **Out of the way**: controls and cursor fade out after a few seconds; double-click for fullscreen; a small settings menu (`,`) remembers your choices.
 
 | Key | Action | Key | Action |
@@ -57,6 +59,7 @@ Every scene is a stack of layers (oscilloscopes, spectrum rings, rose curves, pa
 | `L` | Lock scene / auto-cycle | `N` / `P` | Next / previous track |
 | `O` | Open files | `F` | Fullscreen |
 | `Y` | Lyrics on / off | `S` | Search lyrics |
+| `X` | Shuffle on / off | `T` | Repeat all / one / off |
 | `,` | Settings | `?` | All keys |
 
 ## What's in this repository
