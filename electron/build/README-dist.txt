@@ -55,9 +55,10 @@ KEYS
   L            lock scene / auto      N / P         next / previous track
   O            open files             F             fullscreen (or double-click)
   X            shuffle on / off       T             repeat all / one / off
+  U            song list (click to play, drag to reorder)
   Q            render quality         H             hide controls
   Y            lyrics on / off        Shift+Y       online lyrics lookup on / off
   S            search lyrics by hand  [ / ]         lyrics earlier / later (\ resets)
-  ,            settings (gear button): scene name pop-up, auto-cycle speed, lyrics,
-               reduce flashing, quality
+  ,            settings (gear button): scene name pop-up, auto-cycle speed, which
+               scenes to cycle through, lyrics, reduce flashing, quality
   Media keys (play / pause, next, previous) work while Prismatica plays music files

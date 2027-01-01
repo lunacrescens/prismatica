@@ -24,6 +24,7 @@ button.on{background:#fff;color:#000}
 /* every control-bar button is the same height; icon buttons hold a Material Symbols icon (see THIRD_PARTY_NOTICES) */
 #bar button{height:30px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;line-height:1}
 button.icon{width:34px;padding:0;flex:none}
+#bar button[hidden]{display:none}
 button.icon svg{width:20px;height:20px;fill:currentColor;display:block}
 #play .i-pause,#play.playing .i-play{display:none}
 #play.playing .i-pause{display:block}
@@ -100,10 +101,36 @@ body.idle #lynone{opacity:0;pointer-events:none}
 #settingsPanel select option{background:#111}
 #settingsPanel .sep{height:1px;background:rgba(255,255,255,.1);margin:6px 0}
 #settingsPanel .hint{margin:4px 0 2px;font-size:11px;opacity:.5}
+#settingsPanel .row.still{cursor:default}
+#setScenes{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;padding:0 0 6px 14px;font-size:12px}
+#setScenes label{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;opacity:.9}
+#setScenes label:has(:disabled){cursor:default}
+#setScenes input[type=checkbox]{width:15px;height:15px;border-radius:4px}
+#setScenes input[type=checkbox]::after{top:2px;left:5px;width:3px;height:7px;border:solid #111;border-width:0 2px 2px 0;border-radius:0;background:none;transform:rotate(45deg);opacity:0;transition:none}
+#setScenes input[type=checkbox]:checked::after{background:none;transform:rotate(45deg);opacity:1}
 #settingsBtn{font-size:15px;line-height:1}
 
+/* song list */
+#songs{position:fixed;right:16px;bottom:var(--bar);width:min(360px,calc(100vw - 32px));max-height:min(60vh,calc(100vh - var(--bar) - 12px));box-sizing:border-box;display:flex;flex-direction:column;background:rgba(8,8,12,.9);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 8px 8px;backdrop-filter:blur(10px);z-index:4;transition:opacity .4s}
+#songs[hidden]{display:none}
+body.idle #songs,body.hideui #songs{opacity:0;pointer-events:none}
+#songs h2{margin:0 8px 8px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.7;font-weight:600}
+#songRows{overflow-y:auto;min-height:0}
+.song{display:flex;align-items:center;gap:6px;height:32px;padding:0 4px 0 8px;border-radius:7px;cursor:pointer;outline:none;content-visibility:auto;contain-intrinsic-height:32px}
+.song span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.song:hover,.song:focus-visible{background:rgba(255,255,255,.1)}
+.song.cur{background:rgba(255,255,255,.16)}
+.song.cur span{opacity:1;font-weight:600}
+.song button{flex:none;width:24px;height:24px;padding:0;border:0;background:none;opacity:0;font-size:12px;line-height:1}
+.song:hover button,.song:focus-visible button,.song button:focus-visible{opacity:.7}
+.song button:hover{opacity:1;background:rgba(255,255,255,.2)}
+.song.moving{opacity:.4}
+.song.above{box-shadow:inset 0 2px #fff;border-radius:0}
+.song.below{box-shadow:inset 0 -2px #fff;border-radius:0}
+@media (hover:none){.song button{opacity:.7}}
+
 /* narrower windows: the control bar wraps to two rows (buttons on top, playback underneath) */
-@media (max-width: 1200px){
+@media (max-width: 1240px){
   #bar .row{flex-wrap:wrap;row-gap:8px;justify-content:space-between}
   #transport{order:3;flex:1 1 100%}
 }
@@ -192,6 +219,7 @@ html.phone body>:not(#phoneBlock){display:none!important}
         <input id="seek" type="range" min="0" max="1000" value="0" hidden>
       </div>
       <span id="time" hidden>0:00</span>
+      <button id="listBtn" class="icon" title="Song list (U)" aria-label="Song list" hidden><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M640-160q-50 0-85-35t-35-85q0-50 35-85t85-35q11 0 21 1.5t19 6.5v-288q0-17 11.5-28.5T720-720h120q17 0 28.5 11.5T880-680q0 17-11.5 28.5T840-640h-80v360q0 50-35 85t-85 35ZM160-320q-17 0-28.5-11.5T120-360q0-17 11.5-28.5T160-400h240q17 0 28.5 11.5T440-360q0 17-11.5 28.5T400-320H160Zm0-160q-17 0-28.5-11.5T120-520q0-17 11.5-28.5T160-560h400q17 0 28.5 11.5T600-520q0 17-11.5 28.5T560-480H160Zm0-160q-17 0-28.5-11.5T120-680q0-17 11.5-28.5T160-720h400q17 0 28.5 11.5T600-680q0 17-11.5 28.5T560-640H160Z"/></svg></button>
       <input id="vol" type="range" min="0" max="100" value="80" title="Volume">
     </div>
     <div class="group">
@@ -207,12 +235,19 @@ html.phone body>:not(#phoneBlock){display:none!important}
   </div>
 </div>
 
+<div id="songs" hidden>
+  <h2>Songs</h2>
+  <div id="songRows"></div>
+</div>
+
 <div id="settingsPanel" hidden>
   <h2>Settings</h2>
   <label class="row"><span>Show scene name when it changes</span><input type="checkbox" id="setSceneNames"></label>
   <label class="row"><span>Cycle through scenes automatically</span><input type="checkbox" id="setAuto"></label>
   <label class="row sub"><span>Change scene about every</span>
     <select id="setCycle"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></label>
+  <div class="row sub still">Scenes to cycle through</div>
+  <div id="setScenes"></div>
   <div class="sep"></div>
   <label class="row"><span>Gapless playback</span><input type="checkbox" id="setGapless"></label>
   <p class="hint">No pause between songs, for live albums and mixes. Each song is loaded into memory before it plays. Uses up extra memory.</p>
@@ -242,6 +277,7 @@ html.phone body>:not(#phoneBlock){display:none!important}
     <tr><td>N / P</td><td>Next / previous track</td></tr>
     <tr><td>X</td><td>Shuffle on / off</td></tr>
     <tr><td>T</td><td>Repeat all / one / off</td></tr>
+    <tr><td>U</td><td>Song list</td></tr>
     <tr><td>O</td><td>Open music files</td></tr>
     <tr><td>Y</td><td>Lyrics on / off</td></tr>
     <tr><td>S</td><td>Search lyrics by hand</td></tr>
@@ -671,6 +707,7 @@ const Audio = (() => {
     const et = new EventTarget(), emit = (t) => et.dispatchEvent(new Event(t));
     let gapless = false, useBuf = false, url = null;
     let buf = null, node = null, startedAt = 0, offset = 0, playing = false, timer = 0, token = 0, justAdvanced = null;
+    let hold = false;                                  // loaded paused: don't start once it's decoded
     let next = null;                                   // { url, buf, node, at }: the song after this one
     const cache = new Map();                           // url -> Promise<AudioBuffer>, only this song and the next
     for (const t of ['play', 'pause', 'playing', 'ended', 'timeupdate', 'error', 'loadedmetadata', 'durationchange'])
@@ -735,7 +772,7 @@ const Audio = (() => {
     return {
       addEventListener: (...a) => et.addEventListener(...a), removeEventListener: (...a) => et.removeEventListener(...a),
       getAttribute: (k) => (k === 'src' ? url : null),
-      get paused() { return useBuf ? !playing : el.paused; },
+      get paused() { return useBuf ? !playing && (hold || !!buf) : el.paused; }   /* still decoding counts as playing */,
       get duration() { return useBuf ? (buf ? buf.duration : NaN) : el.duration; },
       get currentTime() { return useBuf ? now() : el.currentTime; },
       set currentTime(v) {
@@ -745,24 +782,24 @@ const Audio = (() => {
         offset = Math.max(0, Math.min(buf.duration, v));
         if (was) start(); else emit('timeupdate');
       },
-      play() { if (!useBuf) return el.play(); if (!playing) start(); return Promise.resolve(); },
-      pause() { if (!useBuf) return el.pause(); if (!playing) return; offset = now(); stopNode(); playing = false; tick(false); emit('pause'); },
-      // start a playlist item ({ url, file, ... })
-      async load(item) {
+      play() { if (!useBuf) return el.play(); hold = false; if (!playing) start(); return Promise.resolve(); },
+      pause() { if (!useBuf) return el.pause(); hold = true; if (!playing) { emit('pause'); return; } offset = now(); stopNode(); playing = false; tick(false); emit('pause'); },
+      // start a playlist item ({ url, file, ... }), or with play = false just have it ready
+      async load(item, play = true) {
         if (justAdvanced && item.url === justAdvanced && useBuf) {      // already playing (gapless hand-over)
           justAdvanced = null; for (const t of ['loadedmetadata', 'durationchange', 'play', 'playing', 'timeupdate']) emit(t); return;
         }
-        justAdvanced = null; const my = ++token;
+        justAdvanced = null; hold = !play; const my = ++token;
         stopNode(); playing = false; tick(false);
         url = item.url; offset = 0; buf = null;
         useBuf = gapless && fits(item);
-        if (!useBuf) { el.src = url; el.play().catch(() => {}); return; }
+        if (!useBuf) { el.src = url; if (play) el.play().catch(() => {}); return; }
         el.pause(); el.removeAttribute('src'); el.load();
         emit('durationchange'); emit('timeupdate');
         try { buf = await decode(item); }
-        catch (e) { if (my !== token) return; useBuf = false; el.src = url; el.play().catch(() => {}); return; }   // let the element try (and report)
+        catch (e) { if (my !== token) return; useBuf = false; el.src = url; if (!hold) el.play().catch(() => {}); return; }   // let the element try (and report)
         if (my !== token) return;
-        trim(); emit('loadedmetadata'); emit('durationchange'); start();
+        trim(); emit('loadedmetadata'); emit('durationchange'); if (!hold) start();
       },
       // the song that comes after the current one (decoded ahead of time in gapless mode)
       setNext(item) {
@@ -773,7 +810,7 @@ const Audio = (() => {
         decode(item).then((b) => { if (next === mine) { mine.buf = b; if (useBuf) schedule(); } }, () => { if (next === mine) next = null; });
       },
       setGapless(v) { gapless = !!v; if (!gapless) { unschedule(); next = null; trim(); } },
-      halt() { const was = playing; stopNode(); playing = false; tick(false); el.pause();
+      halt() { const was = playing; token++; stopNode(); playing = false; tick(false); el.pause();
         // unload, not just pause: a paused song would keep the media keys from the app that system audio is listening to
         if (el.getAttribute('src')) { el.removeAttribute('src'); el.load(); }
         if (silence) { URL.revokeObjectURL(silence.src); silence.removeAttribute('src'); silence.load(); silence = null; }
@@ -784,7 +821,8 @@ const Audio = (() => {
   // Safari only lets an AudioContext start during a tap/click, and the file picker's change event isn't one:
   // call this in the click that opens the picker, or picked files play silently.
   function unlock() { init(); if (ctx.state !== 'running') ctx.resume(); }
-  return { el, player, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo, unlock,
+  function stop() { if (ctx) disconnect(); mode = 'none'; }
+  return { el, player, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, stop, renderDemo, unlock,
     setVolume: (v) => { init(); gain.gain.value = v; }, get mode() { return mode; }, get ctx() { return ctx; },
     // returns whether it's playing now (decided up front: browsers differ on how soon ctx.state changes)
     toggleDemo() { const resume = ctx.state !== 'running'; if (resume) ctx.resume(); else ctx.suspend(); return resume; } };
@@ -1258,7 +1296,7 @@ window.prismatica = {
 
   // ---------- settings (remembered between launches) ----------
   const SETTINGS_KEY = 'prismatica.settings';
-  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1, gapless: false, shuffle: false, repeat: 'all', calm: false }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
+  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1, gapless: false, shuffle: false, repeat: 'all', calm: false, skip: [] }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
   const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); } catch (e) {} };
   if (!SHOT) quality = S.quality;
 
@@ -1271,9 +1309,15 @@ window.prismatica = {
     if (instant) cur = Object.assign({}, SCENES[sceneIdx].p);
     $('scene').textContent = SCENES[sceneIdx].name; if (S.sceneNames) toast(SCENES[sceneIdx].name);
   }
+  // The scenes unticked in Settings (S.skip, by name) are left out of auto-cycle and R; the arrows and number keys reach all of them.
+  const inCycle = (i) => !S.skip.includes(SCENES[i].name);
+  function nextScene(random) {
+    const n = SCENES.length, all = []; for (let d = 1; d < n; d++) { const i = (sceneIdx + d) % n; if (inCycle(i)) all.push(i); }
+    if (all.length) setScene(all[random ? Math.floor(Math.random() * all.length) : 0]); else sceneAge = 0;   // the only one left is already showing
+  }
   function stepScene(dt, L) {
     sceneAge += dt;
-    if (auto && sceneAge > S.cycle * .8 && (L.beat > .9 || sceneAge > S.cycle)) setScene(sceneIdx + 1);   // switch on a beat near the interval
+    if (auto && sceneAge > S.cycle * .8 && (L.beat > .9 || sceneAge > S.cycle)) nextScene();   // switch on a beat near the interval
     if (fade < 1) {
       fade = Math.min(1, fade + dt / 3.5);
       const k = fade * fade * (3 - 2 * fade), to = SCENES[sceneIdx].p;
@@ -1358,15 +1402,82 @@ window.prismatica = {
   const step = (d) => order[(order.indexOf(track) + d + order.length) % order.length];  // next / previous by hand: always wraps
   const upNext = () => S.repeat === 'one' ? track : S.repeat === 'off' && order.indexOf(track) === order.length - 1 ? -1 : step(1);   // by itself; -1 = stop
   const queueNext = () => { if (track >= 0) el.setNext(playlist[upNext()]); };
-  function playTrack(i) {
+  function playTrack(i, play = true) {
     if (!playlist.length) return;
     track = i;
     if (Audio.mode !== 'files') Audio.useElement();
-    el.load(playlist[track]);                                                           // failures are handled by the 'error' event
+    el.load(playlist[track], play);                                                     // failures are handled by the 'error' event
     queueNext();
-    $('title').textContent = playlist[track].name; markSource();
+    $('title').textContent = playlist[track].name; markSource(); markSong();
     if (Lyrics.item !== playlist[track]) loadLyrics();                                  // repeating a song: keep what's there
   }
+  // ---- song list: shows the play order, so with shuffle on it's the shuffled one
+  function drawSongs() {
+    $('listBtn').hidden = !playlist.length;
+    if (!playlist.length) toggleSongs(false);
+    if ($('songs').hidden) return;
+    $('songRows').replaceChildren(...order.map((t) => {
+      const row = document.createElement('div'), name = document.createElement('span'), x = document.createElement('button');
+      row.className = 'song'; row.draggable = true; row.tabIndex = 0;
+      name.textContent = row.title = playlist[t].name; x.innerHTML = '&#10005;'; x.title = 'Remove'; x.tabIndex = -1;
+      row.append(name, x); return row;
+    }));
+    markSong();
+  }
+  function markSong() { if (!$('songs').hidden) [...$('songRows').children].forEach((r, p) => r.classList.toggle('cur', order[p] === track)); }
+  function toggleSongs(show) {
+    const p = $('songs'); show = (show === undefined ? p.hidden : show) && playlist.length > 0;
+    if (show === !p.hidden) return;
+    p.hidden = !show; $('listBtn').classList.toggle('on', show); if (!show) return;
+    $('keys').hidden = true; toggleSettings(false); closeSearch(); drawSongs();
+    const c = $('songRows').querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
+  }
+  function moveSong(a, b) {                                                            // positions in the play order
+    if (a === b || b < 0 || b >= order.length) return;
+    order.splice(b, 0, order.splice(a, 1)[0]);
+    if (!S.shuffle) {                                                                  // unshuffled, this is the list's own order: keep it
+      const now = playlist[track]; playlist = order.map((t) => playlist[t]); order = playlist.map((_, i) => i); track = playlist.indexOf(now);
+    }
+    queueNext(); drawSongs();
+  }
+  function removeSong(p) {
+    const t = order[p], gone = playlist[t]; if (!gone) return;
+    const last = p === order.length - 1, play = !el.paused && !(last && S.repeat === 'off');
+    playlist.splice(t, 1); order.splice(p, 1); order = order.map((i) => i > t ? i - 1 : i);
+    if (t !== track) { if (track > t) track--; queueNext(); }
+    else if (!playlist.length) {
+      track = -1;
+      if (Audio.mode === 'files') { Audio.stop(); Lyrics.clear(); $('title').textContent = 'No audio'; $('play').classList.remove('playing'); markSource(); $('lynone').hidden = true; $('welcome').hidden = false; }
+    } else {
+      track = order[last ? 0 : p];
+      if (Audio.mode === 'files') playTrack(track, play);
+    }
+    URL.revokeObjectURL(gone.url); drawSongs();
+  }
+  const rowAt = (e) => { const r = e.target.closest && e.target.closest('.song'); return r ? [...$('songRows').children].indexOf(r) : -1; };
+  const focusSong = (p) => { const r = $('songRows').children[p]; if (r) { r.focus(); r.scrollIntoView({ block: 'nearest' }); } };
+  $('songRows').addEventListener('click', (e) => { const p = rowAt(e); if (p < 0) return; if (e.target.tagName === 'BUTTON') removeSong(p); else playTrack(order[p]); });
+  $('songRows').addEventListener('keydown', (e) => {
+    const p = rowAt(e), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (p < 0 || e.ctrlKey || e.metaKey) return;
+    if (d && e.altKey) { moveSong(p, p + d); focusSong(Math.max(0, Math.min(order.length - 1, p + d))); }
+    else if (d) focusSong(p + d);
+    else if (e.key === 'Enter') playTrack(order[p]);
+    else if (e.key === 'Delete' || e.key === 'Backspace') { removeSong(p); focusSong(Math.min(p, order.length - 1)); }
+    else return;
+    e.preventDefault(); e.stopPropagation(); wake();
+  });
+  let dragFrom = -1, dragTo = -1;                                                      // dragTo: the gap it would land in
+  const dragMark = (p, cls) => { for (const r of $('songRows').children) r.classList.remove('above', 'below'); if (cls) $('songRows').children[p].classList.add(cls); };
+  const dragDone = () => { dragFrom = dragTo = -1; dragMark(); for (const r of $('songRows').children) r.classList.remove('moving'); };
+  $('songRows').addEventListener('dragstart', (e) => { dragFrom = rowAt(e); if (dragFrom < 0) return; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', playlist[order[dragFrom]].name); e.target.closest('.song').classList.add('moving'); });
+  $('songRows').addEventListener('dragover', (e) => {
+    const p = rowAt(e); if (dragFrom < 0 || p < 0) return;
+    const r = $('songRows').children[p].getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+    wake(); dragTo = p + after; dragMark(p, after ? 'below' : 'above'); e.dataTransfer.dropEffect = 'move';
+  });
+  $('songRows').addEventListener('drop', () => { if (dragFrom >= 0 && dragTo >= 0) moveSong(dragFrom, dragTo > dragFrom ? dragTo - 1 : dragTo); });
+  $('songRows').addEventListener('dragend', dragDone);
+  $('listBtn').onclick = () => toggleSongs();
   let badRun = 0;                                                                      // unplayable files in a row
   el.addEventListener('playing', () => { badRun = 0; });
   el.addEventListener('error', () => {
@@ -1397,7 +1508,7 @@ window.prismatica = {
     const q = Lyrics.query, panel = $('lysearch');
     $('lysq').value = q ? [q.artist, q.title].filter(Boolean).join(' ') : playlist[track].name;
     $('lysres').textContent = ''; $('lysmsg').textContent = 'Press Enter to search';
-    panel.hidden = false; $('lysq').focus(); $('lysq').select();
+    toggleSongs(false); panel.hidden = false; $('lysq').focus(); $('lysq').select();
     if ($('lysq').value.trim()) runSearch();
   }
   let searchSeq = 0;
@@ -1440,7 +1551,7 @@ window.prismatica = {
     for (const it of playlist) URL.revokeObjectURL(it.url);
     badRun = 0;
     playlist = list.map((f) => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f), file: f, lrc: lrcs.get(stem(f.name)) }));
-    reorder(); playTrack(order[0]);
+    reorder(); playTrack(order[0]); drawSongs();
   }
   async function pick(src) {
     try {
@@ -1487,7 +1598,7 @@ window.prismatica = {
     else pick('demo');
   }
   function setAuto(v, quiet) { auto = S.auto = v; saveSettings(); $('lock').textContent = auto ? 'Auto' : 'Locked'; $('lock').classList.toggle('on', !auto); if (!quiet) toast(auto ? 'Auto-cycle on' : 'Scene locked'); syncSettings(); }
-  function setShuffle(v) { S.shuffle = v; saveSettings(); reorder(track); queueNext(); syncOrder(); toast(v ? 'Shuffle on' : 'Shuffle off'); }
+  function setShuffle(v) { S.shuffle = v; saveSettings(); reorder(track); queueNext(); syncOrder(); drawSongs(); toast(v ? 'Shuffle on' : 'Shuffle off'); }
   function setRepeat(v) { S.repeat = v; saveSettings(); queueNext(); syncOrder(); toast({ all: 'Repeat all', one: 'Repeat one', off: 'Repeat off' }[v]); }
   const cycleRepeat = () => setRepeat({ all: 'one', one: 'off', off: 'all' }[S.repeat] || 'all');
   function syncOrder() { $('shuffle').classList.toggle('on', S.shuffle); $('repeat').classList.toggle('on', S.repeat !== 'off'); $('repeat').classList.toggle('one', S.repeat === 'one'); }
@@ -1501,10 +1612,12 @@ window.prismatica = {
     $('setLyrics').checked = Lyrics.enabled; $('setOnline').checked = Lyrics.online; $('setOnline').disabled = !Lyrics.enabled;
     QUALITY_NAMES().forEach((n, i) => { $('setQuality').options[i].textContent = n + (i === (SOFT ? 0 : 1) ? ' (default)' : ''); });
     $('setQuality').value = String(quality);
+    const ticks = [...$('setScenes').querySelectorAll('input')], on = SCENES.filter((_, i) => inCycle(i)).length;
+    ticks.forEach((t, i) => { t.checked = inCycle(i); t.disabled = on === 1 && t.checked; });   // at least one has to stay
   }
   function toggleSettings(show) {
     const p = $('settingsPanel'); show = show === undefined ? p.hidden : show;
-    p.hidden = !show; $('settingsBtn').classList.toggle('on', show); if (show) { $('keys').hidden = true; syncSettings(); }
+    p.hidden = !show; $('settingsBtn').classList.toggle('on', show); if (show) { $('keys').hidden = true; toggleSongs(false); syncSettings(); }
   }
   $('settingsBtn').onclick = (e) => { e.stopPropagation(); toggleSettings(); };
   $('settingsPanel').addEventListener('mousedown', (e) => e.stopPropagation());
@@ -1513,6 +1626,10 @@ window.prismatica = {
   $('setGapless').onchange = (e) => { S.gapless = e.target.checked; saveSettings(); el.setGapless(S.gapless); queueNext(); };
   $('setCalm').onchange = (e) => { S.calm = e.target.checked; saveSettings(); };
   $('setAuto').onchange = (e) => setAuto(e.target.checked, true);
+  for (const { name } of SCENES) {
+    const l = document.createElement('label'), t = document.createElement('input'); t.type = 'checkbox'; l.append(t, name); $('setScenes').append(l);
+    t.onchange = () => { S.skip = S.skip.filter((n) => n !== name).concat(t.checked ? [] : name); saveSettings(); syncSettings(); };
+  }
   $('setCycle').onchange = (e) => { S.cycle = +e.target.value; saveSettings(); };
   $('setLyrics').onchange = (e) => setLyrics(e.target.checked);
   $('setOnline').onchange = (e) => setOnline(e.target.checked);
@@ -1522,7 +1639,7 @@ window.prismatica = {
   $('play').onclick = playPause; $('prevT').onclick = () => playTrack(step(-1)); $('nextT').onclick = () => playTrack(step(1));
   $('shuffle').onclick = () => setShuffle(!S.shuffle); $('repeat').onclick = cycleRepeat; syncOrder();
   $('prevS').onclick = () => setScene(sceneIdx - 1); $('nextS').onclick = () => setScene(sceneIdx + 1);
-  $('lock').onclick = () => setAuto(!auto); $('full').onclick = fullscreen; $('help').onclick = () => { $('keys').hidden = !$('keys').hidden; if (!$('keys').hidden) toggleSettings(false); };
+  $('lock').onclick = () => setAuto(!auto); $('full').onclick = fullscreen; $('help').onclick = () => { $('keys').hidden = !$('keys').hidden; if (!$('keys').hidden) { toggleSettings(false); toggleSongs(false); } };
   canvas.addEventListener('dblclick', fullscreen);
   window.addEventListener('keydown', (e) => {
     if (e.target.id === 'lysq') return;
@@ -1534,9 +1651,10 @@ window.prismatica = {
     if (k === ' ') { e.preventDefault(); playPause(); }
     else if (k === 'arrowright') setScene(sceneIdx + 1); else if (k === 'arrowleft') setScene(sceneIdx - 1);
     else if (k >= '0' && k <= '9') setScene(k === '0' ? 9 : +k - 1);
-    else if (k === 'r') setScene(sceneIdx + 1 + Math.floor(Math.random() * (SCENES.length - 1)));
+    else if (k === 'r') nextScene(true);
     else if (k === 'l') setAuto(!auto); else if (k === 'n') playTrack(step(1)); else if (k === 'p') playTrack(step(-1));
     else if (k === 'x') setShuffle(!S.shuffle); else if (k === 't') cycleRepeat();
+    else if (k === 'u') toggleSongs();
     else if (k === 'o') pick('files'); else if (k === 'f' || k === 'f11') fullscreen();
     else if (k === 'q') setQuality((quality + 1) % 3);
     else if (k === 'y' && e.shiftKey) setOnline(!Lyrics.online);
@@ -1545,12 +1663,12 @@ window.prismatica = {
     else if (k === '[') nudgeLyrics(-0.2); else if (k === ']') nudgeLyrics(0.2); else if (k === '\\') nudgeLyrics(-Lyrics.offset);
     else if (k === 'h') document.body.classList.toggle('hideui'); else if (k === '?' || k === '/') $('help').click();
     else if (k === ',') toggleSettings();
-    else if (k === 'escape') { $('keys').hidden = true; closeSearch(); toggleSettings(false); }
+    else if (k === 'escape') { $('keys').hidden = true; closeSearch(); toggleSettings(false); toggleSongs(false); }
   });
   // keep --bar equal to the control bar's real height (it wraps to two rows in narrow windows)
   const barH = () => document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(barH).observe($('bar')); barH();
-  let idleTimer; function wake() { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!$('bar').matches(':hover') && $('welcome').hidden) document.body.classList.add('idle'); }, 3000); }
+  let idleTimer; function wake() { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!document.querySelector('#bar:hover,#songs:hover') && $('welcome').hidden) document.body.classList.add('idle'); }, 3000); }
   window.addEventListener('mousemove', wake); window.addEventListener('mousedown', wake); wake();
   // "Drop to play" overlay. Browsers don't reliably send a final dragleave when a drag is cancelled (Esc, or
   // dragging back out of the window; Firefox especially), so don't count enter/leave events. While a drag is over
@@ -1573,7 +1691,7 @@ window.prismatica = {
   });
   window.addEventListener('dragend', dragOff);
   window.addEventListener('blur', dragOff);
-  window.addEventListener('drop', (e) => { e.preventDefault(); dragOff(); droppedFiles(e.dataTransfer).then(addFiles); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); dragOff(); if (dragFrom >= 0) return dragDone(); droppedFiles(e.dataTransfer).then(addFiles); });
   // Dropped folders arrive as one empty "file"; read them through the entries API instead (up to 2000 files).
   async function droppedFiles(dt) {
     const entries = [...(dt.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
@@ -1593,10 +1711,21 @@ window.prismatica = {
   if (SOFT) setTimeout(() => toast('Software rendering (GPU unsupported)'), 600);
   if (SOFT && window.prismatica && window.prismatica.tryGPU) { $('softRow').hidden = false; $('tryGPU').onclick = () => window.prismatica.tryGPU(); }
 
+  // ---- keep the screen on while there's sound, whatever the source. A minute of silence lets it sleep as usual.
+  let awake = null, wakeLock = null;                                                   // null: nothing asked for yet
+  function setAwake(on) {
+    awake = on;
+    if (window.prismatica && window.prismatica.keepAwake) return window.prismatica.keepAwake(on);
+    if (!navigator.wakeLock) return;
+    if (!on) { if (wakeLock) wakeLock.release(); wakeLock = null; return; }
+    navigator.wakeLock.request('screen').then((l) => { if (awake) wakeLock = l; else l.release(); }, () => {});   // refused on low battery, for example
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') awake = false; });   // browsers drop the lock with the tab hidden: ask again
+
   // ---------- main loop / screenshot mode ----------
   if (!SHOT) {
     let last = performance.now();
-    const loop = (now) => { const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; try { frame(dt); if (Audio.mode === 'files') Lyrics.update(el.currentTime); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
+    const loop = (now) => { const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; try { frame(dt); if (Audio.mode === 'files') Lyrics.update(el.currentTime); const on = Audio.mode !== 'none' && Audio.L.silent < 60; if (on !== awake) setAwake(on); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   } else {
     let buf, simT = 0;

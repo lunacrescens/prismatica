@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld('prismatica', {
   lyricsLogPath: () => ipcRenderer.invoke('lyrics:logPath'),
   // drop the remembered software-rendering fallback and restart on the graphics card
   tryGPU: () => ipcRenderer.invoke('graphics:tryGPU'),
+  // keep the display from sleeping, or let it sleep again
+  keepAwake: (on) => ipcRenderer.send('screen:awake', on),
 });

@@ -13,7 +13,7 @@ It ships as:
 ```
 electron/            The app. Also the source of the browser version.
   main.js            Main process: window, GPU/software-rendering fallback, permissions, system-audio capture, lyrics IPC
-  preload.js         window.prismatica bridge (lyrics lookups/search/sidecar .lrc, lyricsLogPath, tryGPU)
+  preload.js         window.prismatica bridge (lyrics lookups/search/sidecar .lrc, lyricsLogPath, tryGPU, keepAwake)
   lyrics-main.js     LRCLIB lookup, search, scoring, on-disk cache, log (main process)
   renderer.js        UI, keys, settings, playlist, WebGL render loop, screenshot mode (?shot=1)
   audio.js           Audio engine: analyser, element/system/mic/demo sources, gapless player (Audio.player)
@@ -95,6 +95,9 @@ It works by exact-text replacements (`must(src, old, new, what)`). If you edit a
   - When it's on, songs are decoded into memory and the next one starts sample-exact via `AudioBufferSourceNode.start(at)`.
   - Files over 200 MB, or that fail to decode, use the element.
 - **Play order:** `order` in `renderer.js` holds track numbers, shuffled or not. `upNext()` is what plays by itself (repeat one/off apply), `step(±1)` is next/previous by hand. Anything that changes the order must call `queueNext()`, or gapless playback starts the old next song.
+- **Song list** (U) shows `order`, so it's the shuffled order when shuffle is on. Dragging a song changes only `order` then; with shuffle off it rearranges `playlist` itself, so the new order survives a shuffle.
+- **Scene picker:** `S.skip` holds the *names* of unticked scenes, so new scenes start ticked. Auto-cycle and R skip them; arrows and number keys reach every scene.
+- **Keeping the screen on:** the render loop asks for it until there's been a minute of silence (`Audio.L.silent`), whatever the source. The app uses `powerSaveBlocker` in `main.js`, because `backgroundThrottling: false` makes the page think a minimized window is visible. The browser version uses `navigator.wakeLock`.
 - **Media keys / now playing** use `navigator.mediaSession`, for music files only:
   - In system-audio mode the keys must stay with the app being listened to, so leaving files mode unloads the `<audio>` element (a paused one would keep the keys).
   - The system ignores Web Audio, so gapless playback loops a silent `<audio>` element alongside (`hush` in `audio.js`).
@@ -105,7 +108,7 @@ It works by exact-text replacements (`must(src, old, new, what)`). If you edit a
   3. embedded tags;
   4. LRCLIB (online lookup can be turned off).
   Only synced lyrics are shown. S opens the manual search; a chosen result is remembered per file.
-- **Layout:** the control bar wraps to two rows under 1200px. The CSS var `--bar` (kept current by a ResizeObserver) positions the lyrics and the panels above it.
+- **Layout:** the control bar wraps to two rows under 1240px. The CSS var `--bar` (kept current by a ResizeObserver) positions the lyrics and the panels above it.
 - **Icons and fonts:**
   - Bar icons are Material Symbols (Rounded, filled) as inline SVG in `index.html`; the play button toggles a `playing` class.
   - The font is bundled Inter; lyrics use Inter Display (`font-variation-settings: 'opsz' 32`).
