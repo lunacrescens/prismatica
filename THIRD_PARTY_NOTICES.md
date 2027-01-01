@@ -22,7 +22,7 @@ GLFW is downloaded by CMake at build time and is not stored in this repository.
 
 ### Icons
 
-The control-bar icons (play, pause, skip, shuffle, repeat, chevrons, fullscreen, settings, keyboard) are [Material Symbols](https://fonts.google.com/icons) (Rounded, filled) by Google, used under the [Apache License 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE). They're embedded as inline SVG in `electron/index.html`; nothing is loaded from Google.
+The control-bar icons (play, pause, skip, shuffle, repeat, song list, chevrons, fullscreen, settings, keyboard) are [Material Symbols](https://fonts.google.com/icons) (Rounded, filled) by Google, used under the [Apache License 2.0](https://github.com/google/material-design-icons/blob/master/LICENSE). They're embedded as inline SVG in `electron/index.html`; nothing is loaded from Google.
 
 ## Services
 

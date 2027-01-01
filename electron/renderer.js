@@ -75,7 +75,7 @@
 
   // ---------- settings (remembered between launches) ----------
   const SETTINGS_KEY = 'prismatica.settings';
-  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1, gapless: false, shuffle: false, repeat: 'all', calm: false }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
+  const S = Object.assign({ sceneNames: true, auto: true, cycle: 30, quality: SOFT ? 0 : 1, gapless: false, shuffle: false, repeat: 'all', calm: false, skip: [] }, (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } })());
   const saveSettings = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); } catch (e) {} };
   if (!SHOT) quality = S.quality;
 
@@ -88,9 +88,15 @@
     if (instant) cur = Object.assign({}, SCENES[sceneIdx].p);
     $('scene').textContent = SCENES[sceneIdx].name; if (S.sceneNames) toast(SCENES[sceneIdx].name);
   }
+  // The scenes unticked in Settings (S.skip, by name) are left out of auto-cycle and R; the arrows and number keys reach all of them.
+  const inCycle = (i) => !S.skip.includes(SCENES[i].name);
+  function nextScene(random) {
+    const n = SCENES.length, all = []; for (let d = 1; d < n; d++) { const i = (sceneIdx + d) % n; if (inCycle(i)) all.push(i); }
+    if (all.length) setScene(all[random ? Math.floor(Math.random() * all.length) : 0]); else sceneAge = 0;   // the only one left is already showing
+  }
   function stepScene(dt, L) {
     sceneAge += dt;
-    if (auto && sceneAge > S.cycle * .8 && (L.beat > .9 || sceneAge > S.cycle)) setScene(sceneIdx + 1);   // switch on a beat near the interval
+    if (auto && sceneAge > S.cycle * .8 && (L.beat > .9 || sceneAge > S.cycle)) nextScene();   // switch on a beat near the interval
     if (fade < 1) {
       fade = Math.min(1, fade + dt / 3.5);
       const k = fade * fade * (3 - 2 * fade), to = SCENES[sceneIdx].p;
@@ -175,15 +181,82 @@
   const step = (d) => order[(order.indexOf(track) + d + order.length) % order.length];  // next / previous by hand: always wraps
   const upNext = () => S.repeat === 'one' ? track : S.repeat === 'off' && order.indexOf(track) === order.length - 1 ? -1 : step(1);   // by itself; -1 = stop
   const queueNext = () => { if (track >= 0) el.setNext(playlist[upNext()]); };
-  function playTrack(i) {
+  function playTrack(i, play = true) {
     if (!playlist.length) return;
     track = i;
     if (Audio.mode !== 'files') Audio.useElement();
-    el.load(playlist[track]);                                                           // failures are handled by the 'error' event
+    el.load(playlist[track], play);                                                     // failures are handled by the 'error' event
     queueNext();
-    $('title').textContent = playlist[track].name; markSource();
+    $('title').textContent = playlist[track].name; markSource(); markSong();
     if (Lyrics.item !== playlist[track]) loadLyrics();                                  // repeating a song: keep what's there
   }
+  // ---- song list: shows the play order, so with shuffle on it's the shuffled one
+  function drawSongs() {
+    $('listBtn').hidden = !playlist.length;
+    if (!playlist.length) toggleSongs(false);
+    if ($('songs').hidden) return;
+    $('songRows').replaceChildren(...order.map((t) => {
+      const row = document.createElement('div'), name = document.createElement('span'), x = document.createElement('button');
+      row.className = 'song'; row.draggable = true; row.tabIndex = 0;
+      name.textContent = row.title = playlist[t].name; x.innerHTML = '&#10005;'; x.title = 'Remove'; x.tabIndex = -1;
+      row.append(name, x); return row;
+    }));
+    markSong();
+  }
+  function markSong() { if (!$('songs').hidden) [...$('songRows').children].forEach((r, p) => r.classList.toggle('cur', order[p] === track)); }
+  function toggleSongs(show) {
+    const p = $('songs'); show = (show === undefined ? p.hidden : show) && playlist.length > 0;
+    if (show === !p.hidden) return;
+    p.hidden = !show; $('listBtn').classList.toggle('on', show); if (!show) return;
+    $('keys').hidden = true; toggleSettings(false); closeSearch(); drawSongs();
+    const c = $('songRows').querySelector('.cur'); if (c) c.scrollIntoView({ block: 'center' });
+  }
+  function moveSong(a, b) {                                                            // positions in the play order
+    if (a === b || b < 0 || b >= order.length) return;
+    order.splice(b, 0, order.splice(a, 1)[0]);
+    if (!S.shuffle) {                                                                  // unshuffled, this is the list's own order: keep it
+      const now = playlist[track]; playlist = order.map((t) => playlist[t]); order = playlist.map((_, i) => i); track = playlist.indexOf(now);
+    }
+    queueNext(); drawSongs();
+  }
+  function removeSong(p) {
+    const t = order[p], gone = playlist[t]; if (!gone) return;
+    const last = p === order.length - 1, play = !el.paused && !(last && S.repeat === 'off');
+    playlist.splice(t, 1); order.splice(p, 1); order = order.map((i) => i > t ? i - 1 : i);
+    if (t !== track) { if (track > t) track--; queueNext(); }
+    else if (!playlist.length) {
+      track = -1;
+      if (Audio.mode === 'files') { Audio.stop(); Lyrics.clear(); $('title').textContent = 'No audio'; $('play').classList.remove('playing'); markSource(); $('lynone').hidden = true; $('welcome').hidden = false; }
+    } else {
+      track = order[last ? 0 : p];
+      if (Audio.mode === 'files') playTrack(track, play);
+    }
+    URL.revokeObjectURL(gone.url); drawSongs();
+  }
+  const rowAt = (e) => { const r = e.target.closest && e.target.closest('.song'); return r ? [...$('songRows').children].indexOf(r) : -1; };
+  const focusSong = (p) => { const r = $('songRows').children[p]; if (r) { r.focus(); r.scrollIntoView({ block: 'nearest' }); } };
+  $('songRows').addEventListener('click', (e) => { const p = rowAt(e); if (p < 0) return; if (e.target.tagName === 'BUTTON') removeSong(p); else playTrack(order[p]); });
+  $('songRows').addEventListener('keydown', (e) => {
+    const p = rowAt(e), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (p < 0 || e.ctrlKey || e.metaKey) return;
+    if (d && e.altKey) { moveSong(p, p + d); focusSong(Math.max(0, Math.min(order.length - 1, p + d))); }
+    else if (d) focusSong(p + d);
+    else if (e.key === 'Enter') playTrack(order[p]);
+    else if (e.key === 'Delete' || e.key === 'Backspace') { removeSong(p); focusSong(Math.min(p, order.length - 1)); }
+    else return;
+    e.preventDefault(); e.stopPropagation(); wake();
+  });
+  let dragFrom = -1, dragTo = -1;                                                      // dragTo: the gap it would land in
+  const dragMark = (p, cls) => { for (const r of $('songRows').children) r.classList.remove('above', 'below'); if (cls) $('songRows').children[p].classList.add(cls); };
+  const dragDone = () => { dragFrom = dragTo = -1; dragMark(); for (const r of $('songRows').children) r.classList.remove('moving'); };
+  $('songRows').addEventListener('dragstart', (e) => { dragFrom = rowAt(e); if (dragFrom < 0) return; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', playlist[order[dragFrom]].name); e.target.closest('.song').classList.add('moving'); });
+  $('songRows').addEventListener('dragover', (e) => {
+    const p = rowAt(e); if (dragFrom < 0 || p < 0) return;
+    const r = $('songRows').children[p].getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+    wake(); dragTo = p + after; dragMark(p, after ? 'below' : 'above'); e.dataTransfer.dropEffect = 'move';
+  });
+  $('songRows').addEventListener('drop', () => { if (dragFrom >= 0 && dragTo >= 0) moveSong(dragFrom, dragTo > dragFrom ? dragTo - 1 : dragTo); });
+  $('songRows').addEventListener('dragend', dragDone);
+  $('listBtn').onclick = () => toggleSongs();
   let badRun = 0;                                                                      // unplayable files in a row
   el.addEventListener('playing', () => { badRun = 0; });
   el.addEventListener('error', () => {
@@ -214,7 +287,7 @@
     const q = Lyrics.query, panel = $('lysearch');
     $('lysq').value = q ? [q.artist, q.title].filter(Boolean).join(' ') : playlist[track].name;
     $('lysres').textContent = ''; $('lysmsg').textContent = 'Press Enter to search';
-    panel.hidden = false; $('lysq').focus(); $('lysq').select();
+    toggleSongs(false); panel.hidden = false; $('lysq').focus(); $('lysq').select();
     if ($('lysq').value.trim()) runSearch();
   }
   let searchSeq = 0;
@@ -257,7 +330,7 @@
     for (const it of playlist) URL.revokeObjectURL(it.url);
     badRun = 0;
     playlist = list.map((f) => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f), file: f, lrc: lrcs.get(stem(f.name)) }));
-    reorder(); playTrack(order[0]);
+    reorder(); playTrack(order[0]); drawSongs();
   }
   async function pick(src) {
     try {
@@ -306,7 +379,7 @@
     else pick('demo');
   }
   function setAuto(v, quiet) { auto = S.auto = v; saveSettings(); $('lock').textContent = auto ? 'Auto' : 'Locked'; $('lock').classList.toggle('on', !auto); if (!quiet) toast(auto ? 'Auto-cycle on' : 'Scene locked'); syncSettings(); }
-  function setShuffle(v) { S.shuffle = v; saveSettings(); reorder(track); queueNext(); syncOrder(); toast(v ? 'Shuffle on' : 'Shuffle off'); }
+  function setShuffle(v) { S.shuffle = v; saveSettings(); reorder(track); queueNext(); syncOrder(); drawSongs(); toast(v ? 'Shuffle on' : 'Shuffle off'); }
   function setRepeat(v) { S.repeat = v; saveSettings(); queueNext(); syncOrder(); toast({ all: 'Repeat all', one: 'Repeat one', off: 'Repeat off' }[v]); }
   const cycleRepeat = () => setRepeat({ all: 'one', one: 'off', off: 'all' }[S.repeat] || 'all');
   function syncOrder() { $('shuffle').classList.toggle('on', S.shuffle); $('repeat').classList.toggle('on', S.repeat !== 'off'); $('repeat').classList.toggle('one', S.repeat === 'one'); }
@@ -320,10 +393,12 @@
     $('setLyrics').checked = Lyrics.enabled; $('setOnline').checked = Lyrics.online; $('setOnline').disabled = !Lyrics.enabled;
     QUALITY_NAMES().forEach((n, i) => { $('setQuality').options[i].textContent = n + (i === (SOFT ? 0 : 1) ? ' (default)' : ''); });
     $('setQuality').value = String(quality);
+    const ticks = [...$('setScenes').querySelectorAll('input')], on = SCENES.filter((_, i) => inCycle(i)).length;
+    ticks.forEach((t, i) => { t.checked = inCycle(i); t.disabled = on === 1 && t.checked; });   // at least one has to stay
   }
   function toggleSettings(show) {
     const p = $('settingsPanel'); show = show === undefined ? p.hidden : show;
-    p.hidden = !show; $('settingsBtn').classList.toggle('on', show); if (show) { $('keys').hidden = true; syncSettings(); }
+    p.hidden = !show; $('settingsBtn').classList.toggle('on', show); if (show) { $('keys').hidden = true; toggleSongs(false); syncSettings(); }
   }
   $('settingsBtn').onclick = (e) => { e.stopPropagation(); toggleSettings(); };
   $('settingsPanel').addEventListener('mousedown', (e) => e.stopPropagation());
@@ -332,6 +407,10 @@
   $('setGapless').onchange = (e) => { S.gapless = e.target.checked; saveSettings(); el.setGapless(S.gapless); queueNext(); };
   $('setCalm').onchange = (e) => { S.calm = e.target.checked; saveSettings(); };
   $('setAuto').onchange = (e) => setAuto(e.target.checked, true);
+  for (const { name } of SCENES) {
+    const l = document.createElement('label'), t = document.createElement('input'); t.type = 'checkbox'; l.append(t, name); $('setScenes').append(l);
+    t.onchange = () => { S.skip = S.skip.filter((n) => n !== name).concat(t.checked ? [] : name); saveSettings(); syncSettings(); };
+  }
   $('setCycle').onchange = (e) => { S.cycle = +e.target.value; saveSettings(); };
   $('setLyrics').onchange = (e) => setLyrics(e.target.checked);
   $('setOnline').onchange = (e) => setOnline(e.target.checked);
@@ -341,7 +420,7 @@
   $('play').onclick = playPause; $('prevT').onclick = () => playTrack(step(-1)); $('nextT').onclick = () => playTrack(step(1));
   $('shuffle').onclick = () => setShuffle(!S.shuffle); $('repeat').onclick = cycleRepeat; syncOrder();
   $('prevS').onclick = () => setScene(sceneIdx - 1); $('nextS').onclick = () => setScene(sceneIdx + 1);
-  $('lock').onclick = () => setAuto(!auto); $('full').onclick = fullscreen; $('help').onclick = () => { $('keys').hidden = !$('keys').hidden; if (!$('keys').hidden) toggleSettings(false); };
+  $('lock').onclick = () => setAuto(!auto); $('full').onclick = fullscreen; $('help').onclick = () => { $('keys').hidden = !$('keys').hidden; if (!$('keys').hidden) { toggleSettings(false); toggleSongs(false); } };
   canvas.addEventListener('dblclick', fullscreen);
   window.addEventListener('keydown', (e) => {
     if (e.target.id === 'lysq') return;
@@ -353,9 +432,10 @@
     if (k === ' ') { e.preventDefault(); playPause(); }
     else if (k === 'arrowright') setScene(sceneIdx + 1); else if (k === 'arrowleft') setScene(sceneIdx - 1);
     else if (k >= '0' && k <= '9') setScene(k === '0' ? 9 : +k - 1);
-    else if (k === 'r') setScene(sceneIdx + 1 + Math.floor(Math.random() * (SCENES.length - 1)));
+    else if (k === 'r') nextScene(true);
     else if (k === 'l') setAuto(!auto); else if (k === 'n') playTrack(step(1)); else if (k === 'p') playTrack(step(-1));
     else if (k === 'x') setShuffle(!S.shuffle); else if (k === 't') cycleRepeat();
+    else if (k === 'u') toggleSongs();
     else if (k === 'o') pick('files'); else if (k === 'f' || k === 'f11') fullscreen();
     else if (k === 'q') setQuality((quality + 1) % 3);
     else if (k === 'y' && e.shiftKey) setOnline(!Lyrics.online);
@@ -364,12 +444,12 @@
     else if (k === '[') nudgeLyrics(-0.2); else if (k === ']') nudgeLyrics(0.2); else if (k === '\\') nudgeLyrics(-Lyrics.offset);
     else if (k === 'h') document.body.classList.toggle('hideui'); else if (k === '?' || k === '/') $('help').click();
     else if (k === ',') toggleSettings();
-    else if (k === 'escape') { $('keys').hidden = true; closeSearch(); toggleSettings(false); }
+    else if (k === 'escape') { $('keys').hidden = true; closeSearch(); toggleSettings(false); toggleSongs(false); }
   });
   // keep --bar equal to the control bar's real height (it wraps to two rows in narrow windows)
   const barH = () => document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(barH).observe($('bar')); barH();
-  let idleTimer; function wake() { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!$('bar').matches(':hover') && $('welcome').hidden) document.body.classList.add('idle'); }, 3000); }
+  let idleTimer; function wake() { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!document.querySelector('#bar:hover,#songs:hover') && $('welcome').hidden) document.body.classList.add('idle'); }, 3000); }
   window.addEventListener('mousemove', wake); window.addEventListener('mousedown', wake); wake();
   // "Drop to play" overlay. Browsers don't reliably send a final dragleave when a drag is cancelled (Esc, or
   // dragging back out of the window; Firefox especially), so don't count enter/leave events. While a drag is over
@@ -392,7 +472,7 @@
   });
   window.addEventListener('dragend', dragOff);
   window.addEventListener('blur', dragOff);
-  window.addEventListener('drop', (e) => { e.preventDefault(); dragOff(); droppedFiles(e.dataTransfer).then(addFiles); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); dragOff(); if (dragFrom >= 0) return dragDone(); droppedFiles(e.dataTransfer).then(addFiles); });
   // Dropped folders arrive as one empty "file"; read them through the entries API instead (up to 2000 files).
   async function droppedFiles(dt) {
     const entries = [...(dt.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
@@ -412,10 +492,21 @@
   if (SOFT) setTimeout(() => toast('Software rendering (GPU unsupported)'), 600);
   if (SOFT && window.prismatica && window.prismatica.tryGPU) { $('softRow').hidden = false; $('tryGPU').onclick = () => window.prismatica.tryGPU(); }
 
+  // ---- keep the screen on while there's sound, whatever the source. A minute of silence lets it sleep as usual.
+  let awake = null, wakeLock = null;                                                   // null: nothing asked for yet
+  function setAwake(on) {
+    awake = on;
+    if (window.prismatica && window.prismatica.keepAwake) return window.prismatica.keepAwake(on);
+    if (!navigator.wakeLock) return;
+    if (!on) { if (wakeLock) wakeLock.release(); wakeLock = null; return; }
+    navigator.wakeLock.request('screen').then((l) => { if (awake) wakeLock = l; else l.release(); }, () => {});   // refused on low battery, for example
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') awake = false; });   // browsers drop the lock with the tab hidden: ask again
+
   // ---------- main loop / screenshot mode ----------
   if (!SHOT) {
     let last = performance.now();
-    const loop = (now) => { const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; try { frame(dt); if (Audio.mode === 'files') Lyrics.update(el.currentTime); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
+    const loop = (now) => { const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; try { frame(dt); if (Audio.mode === 'files') Lyrics.update(el.currentTime); const on = Audio.mode !== 'none' && Audio.L.silent < 60; if (on !== awake) setAwake(on); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   } else {
     let buf, simT = 0;

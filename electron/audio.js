@@ -193,6 +193,7 @@ const Audio = (() => {
     const et = new EventTarget(), emit = (t) => et.dispatchEvent(new Event(t));
     let gapless = false, useBuf = false, url = null;
     let buf = null, node = null, startedAt = 0, offset = 0, playing = false, timer = 0, token = 0, justAdvanced = null;
+    let hold = false;                                  // loaded paused: don't start once it's decoded
     let next = null;                                   // { url, buf, node, at }: the song after this one
     const cache = new Map();                           // url -> Promise<AudioBuffer>, only this song and the next
     for (const t of ['play', 'pause', 'playing', 'ended', 'timeupdate', 'error', 'loadedmetadata', 'durationchange'])
@@ -257,7 +258,7 @@ const Audio = (() => {
     return {
       addEventListener: (...a) => et.addEventListener(...a), removeEventListener: (...a) => et.removeEventListener(...a),
       getAttribute: (k) => (k === 'src' ? url : null),
-      get paused() { return useBuf ? !playing : el.paused; },
+      get paused() { return useBuf ? !playing && (hold || !!buf) : el.paused; }   /* still decoding counts as playing */,
       get duration() { return useBuf ? (buf ? buf.duration : NaN) : el.duration; },
       get currentTime() { return useBuf ? now() : el.currentTime; },
       set currentTime(v) {
@@ -267,24 +268,24 @@ const Audio = (() => {
         offset = Math.max(0, Math.min(buf.duration, v));
         if (was) start(); else emit('timeupdate');
       },
-      play() { if (!useBuf) return el.play(); if (!playing) start(); return Promise.resolve(); },
-      pause() { if (!useBuf) return el.pause(); if (!playing) return; offset = now(); stopNode(); playing = false; tick(false); emit('pause'); },
-      // start a playlist item ({ url, file, ... })
-      async load(item) {
+      play() { if (!useBuf) return el.play(); hold = false; if (!playing) start(); return Promise.resolve(); },
+      pause() { if (!useBuf) return el.pause(); hold = true; if (!playing) { emit('pause'); return; } offset = now(); stopNode(); playing = false; tick(false); emit('pause'); },
+      // start a playlist item ({ url, file, ... }), or with play = false just have it ready
+      async load(item, play = true) {
         if (justAdvanced && item.url === justAdvanced && useBuf) {      // already playing (gapless hand-over)
           justAdvanced = null; for (const t of ['loadedmetadata', 'durationchange', 'play', 'playing', 'timeupdate']) emit(t); return;
         }
-        justAdvanced = null; const my = ++token;
+        justAdvanced = null; hold = !play; const my = ++token;
         stopNode(); playing = false; tick(false);
         url = item.url; offset = 0; buf = null;
         useBuf = gapless && fits(item);
-        if (!useBuf) { el.src = url; el.play().catch(() => {}); return; }
+        if (!useBuf) { el.src = url; if (play) el.play().catch(() => {}); return; }
         el.pause(); el.removeAttribute('src'); el.load();
         emit('durationchange'); emit('timeupdate');
         try { buf = await decode(item); }
-        catch (e) { if (my !== token) return; useBuf = false; el.src = url; el.play().catch(() => {}); return; }   // let the element try (and report)
+        catch (e) { if (my !== token) return; useBuf = false; el.src = url; if (!hold) el.play().catch(() => {}); return; }   // let the element try (and report)
         if (my !== token) return;
-        trim(); emit('loadedmetadata'); emit('durationchange'); start();
+        trim(); emit('loadedmetadata'); emit('durationchange'); if (!hold) start();
       },
       // the song that comes after the current one (decoded ahead of time in gapless mode)
       setNext(item) {
@@ -295,7 +296,7 @@ const Audio = (() => {
         decode(item).then((b) => { if (next === mine) { mine.buf = b; if (useBuf) schedule(); } }, () => { if (next === mine) next = null; });
       },
       setGapless(v) { gapless = !!v; if (!gapless) { unschedule(); next = null; trim(); } },
-      halt() { const was = playing; stopNode(); playing = false; tick(false); el.pause();
+      halt() { const was = playing; token++; stopNode(); playing = false; tick(false); el.pause();
         // unload, not just pause: a paused song would keep the media keys from the app that system audio is listening to
         if (el.getAttribute('src')) { el.removeAttribute('src'); el.load(); }
         if (silence) { URL.revokeObjectURL(silence.src); silence.removeAttribute('src'); silence.load(); silence = null; }
@@ -306,7 +307,8 @@ const Audio = (() => {
   // Safari only lets an AudioContext start during a tap/click, and the file picker's change event isn't one:
   // call this in the click that opens the picker, or picked files play silently.
   function unlock() { init(); if (ctx.state !== 'running') ctx.resume(); }
-  return { el, player, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, renderDemo, unlock,
+  function stop() { if (ctx) disconnect(); mode = 'none'; }
+  return { el, player, tex, TEXW, L, update, useElement, useSystem, useMic, useDemo, stop, renderDemo, unlock,
     setVolume: (v) => { init(); gain.gain.value = v; }, get mode() { return mode; }, get ctx() { return ctx; },
     // returns whether it's playing now (decided up front: browsers differ on how soon ctx.state changes)
     toggleDemo() { const resume = ctx.state !== 'running'; if (resume) ctx.resume(); else ctx.suspend(); return resume; } };

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, desktopCapturer, Menu, ipcMain, net, shell } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer, Menu, ipcMain, net, shell, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -40,6 +40,14 @@ ipcMain.handle('graphics:tryGPU', () => {
   app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--software-rendering') });
   app.exit(0);
 });
+// Keep the display on while there's music to look at (the page says when), but not for a minimized or hidden window.
+// The page can't do this itself: backgroundThrottling: false makes it believe it's always visible.
+let wantAwake = false, blocker = -1;
+function updateAwake(win) {
+  const on = wantAwake && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
+  if (on === (blocker >= 0)) return;
+  if (on) blocker = powerSaveBlocker.start('prevent-display-sleep'); else { powerSaveBlocker.stop(blocker); blocker = -1; }
+}
 if (SHOT_DIR) {
   app.commandLine.appendSwitch('use-angle', 'swiftshader');
   app.commandLine.appendSwitch('enable-unsafe-swiftshader');
@@ -67,6 +75,10 @@ function createWindow() {
   // never navigate the app window away from the app; web links open in the browser
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  const onAwake = (e, on) => { if (e.sender === win.webContents) { wantAwake = !!on; updateAwake(win); } };
+  ipcMain.on('screen:awake', onAwake);
+  for (const ev of ['minimize', 'restore', 'hide', 'show']) win.on(ev, () => updateAwake(win));
+  win.on('closed', () => { ipcMain.off('screen:awake', onAwake); wantAwake = false; updateAwake(win); });
   if (SHOT_DIR) runShots(win).catch((e) => { console.error(e); app.exit(1); });
 }
 
