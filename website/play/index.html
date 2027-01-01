@@ -189,9 +189,9 @@ html.phone body>:not(#phoneBlock){display:none!important}
       <button id="repeat" class="icon" title="Repeat (T)" aria-label="Repeat"><svg class="i-all" viewBox="0 -960 960 960" aria-hidden="true"><path d="M274-200l34 34q12 12 11.5 28T308-110q-12 12-28.5 12.5T251-109L148-212q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l103-103q12-12 28.5-11.5T308-370q11 12 11.5 28T308-314l-34 34h406v-120q0-17 11.5-28.5T720-440q17 0 28.5 11.5T760-400v120q0 33-23.5 56.5T680-200H274Zm412-480H280v120q0 17-11.5 28.5T240-520q-17 0-28.5-11.5T200-560v-120q0-33 23.5-56.5T280-760h406l-34-34q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T709-851l103 103q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L709-589q-12 12-28.5 11.5T652-590q-11-12-11.5-28t11.5-28l34-34Z"/></svg><svg class="i-one" viewBox="0 -960 960 960" aria-hidden="true"><path d="M460-540h-30q-13 0-21.5-8.5T400-570q0-13 8.5-21.5T430-600h50q17 0 28.5 11.5T520-560v170q0 13-8.5 21.5T490-360q-13 0-21.5-8.5T460-390v-150ZM274-200l34 34q12 12 11.5 28T308-110q-12 12-28.5 12.5T251-109L148-212q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l103-103q12-12 28.5-11.5T308-370q11 12 11.5 28T308-314l-34 34h406v-120q0-17 11.5-28.5T720-440q17 0 28.5 11.5T760-400v120q0 33-23.5 56.5T680-200H274Zm412-480H280v120q0 17-11.5 28.5T240-520q-17 0-28.5-11.5T200-560v-120q0-33 23.5-56.5T280-760h406l-34-34q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T709-851l103 103q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L709-589q-12 12-28.5 11.5T652-590q-11-12-11.5-28t11.5-28l34-34Z"/></svg></button>
       <div id="now">
         <span id="title">No audio</span>
-        <input id="seek" type="range" min="0" max="1000" value="0">
+        <input id="seek" type="range" min="0" max="1000" value="0" hidden>
       </div>
-      <span id="time">0:00</span>
+      <span id="time" hidden>0:00</span>
       <input id="vol" type="range" min="0" max="100" value="80" title="Volume">
     </div>
     <div class="group">
@@ -1346,7 +1346,7 @@ window.prismatica = {
   const el = Audio.player; let playlist = [], track = -1;   // the <audio> element, or the gapless player (same interface)
   el.setGapless(S.gapless);
   const fmt = (s) => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
-  function markSource() { document.querySelectorAll('#bar [data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === Audio.mode)); $('welcome').hidden = true; mediaTrack(); }
+  function markSource() { document.querySelectorAll('#bar [data-src]').forEach((b) => b.classList.toggle('on', b.dataset.src === Audio.mode)); $('welcome').hidden = true; $('seek').hidden = $('time').hidden = Audio.mode !== 'files'; mediaTrack(); }   // only files have a length
   // ---- play order: track numbers, shuffled or not
   let order = [];
   function reorder(first) {                                                            // first: the track to start the shuffle from, if any
@@ -1610,7 +1610,7 @@ window.prismatica = {
         if (ui === 4) { ui = 1; }
       }
       $('toast').style.display = 'none'; $('welcome').hidden = ui !== 2;
-      if (ui === 1) { $('title').textContent = 'Demo track'; $('time').textContent = fmt(simT % 32); $('seek').value = 1000 * (simT % 32) / 32; $('play').classList.add('playing'); document.querySelector('#bar [data-src=demo]').classList.add('on'); }
+      if (ui === 1) { $('title').textContent = 'Demo track'; $('play').classList.add('playing'); document.querySelector('#bar [data-src=demo]').classList.add('on'); }
       for (let i = 0; i < secs * 60; i++) { simT += 1 / 60; sceneAge = 0; frame(1 / 60, { buf, t: simT }); if (i % 30 === 0) await new Promise((r) => setTimeout(r)); }
       if (Lyrics.has) { Lyrics.update(3.3); await new Promise((r) => setTimeout(r, 700)); Lyrics.update(7.62); }
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
